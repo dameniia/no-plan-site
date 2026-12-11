@@ -1,23 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hashPassword, verifyPassword, newSessionKey, configBody } from "./roadmap-hash.js";
+import { hashPassword, verifyPassword, newPassword, newSessionKey, configBody } from "./roadmap-hash.js";
 
-test("hashPassword produces the documented format", () => {
-  const h = hashPassword("secret", { salt: Buffer.alloc(16, 1), iterations: 1000 });
-  assert.match(h, /^pbkdf2\$sha256\$1000\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+test("hashPassword is sha256$<hex of the password's SHA-256>", () => {
+  // php -r 'echo hash("sha256", "secret");'
+  assert.equal(hashPassword("secret"), "sha256$2bb80d537b1da3e38bd30361aa855686bde0eacd7162fef6a25fe97bf527a25b");
 });
 
 test("verifyPassword accepts the right password and rejects others", () => {
-  const h = hashPassword("secret", { iterations: 1000 });
+  const h = hashPassword("secret");
   assert.equal(verifyPassword("secret", h), true);
   assert.equal(verifyPassword("Secret", h), false);
   assert.equal(verifyPassword("secret", "garbage"), false);
 });
 
-test("known vector matches PHP hash_pbkdf2 parameters", () => {
-  // php -r 'echo hash_pbkdf2("sha256","secret",hex2bin(str_repeat("01",16)),1000,64);'
-  const h = hashPassword("secret", { salt: Buffer.alloc(16, 1), iterations: 1000 });
-  assert.equal(h.split("$")[4], "b3b47371a14cd2002d72420cd9619439a7a66861360664c4b423b9e079581f53");
+test("newPassword is 32 URL-safe characters and differs each call", () => {
+  assert.match(newPassword(), /^[A-Za-z0-9_-]{32}$/);
+  assert.notEqual(newPassword(), newPassword());
 });
 
 test("newSessionKey is 64 hex chars and differs each call", () => {
@@ -27,7 +26,7 @@ test("newSessionKey is 64 hex chars and differs each call", () => {
 
 test("configBody is a PHP file returning the hash and key", () => {
   assert.equal(
-    configBody("pbkdf2$sha256$1$aa$bb", "k".repeat(64)),
-    `<?php return ['password_hash' => 'pbkdf2$sha256$1$aa$bb', 'session_key' => '${"k".repeat(64)}'];\n`,
+    configBody("sha256$aa", "k".repeat(64)),
+    `<?php return ['password_hash' => 'sha256$aa', 'session_key' => '${"k".repeat(64)}'];\n`,
   );
 });

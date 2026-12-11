@@ -449,7 +449,6 @@ export function NoPlan() {
         <div className="np-bar-actions">
           <a href={APP_STORE_URL} className="np-pill np-pill--solid">Download</a>
           <Link to="/feedback" className="np-pill np-pill--ghost">Send feedback</Link>
-          <a href="https://adameniia.com" className="np-pill np-pill--ghost">Back to portfolio</a>
         </div>
       </div>
       <SiteFooter />

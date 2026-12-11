@@ -10,7 +10,7 @@
     "test": "node --test \"src/**/*.test.js\" \"scripts/**/*.test.js\"",
     "preview": "vite preview",
     "roadmap:hash": "node scripts/roadmap-hash.js",
-    "check:php": "npx -y @php-wasm/cli scripts/roadmap-php-check.php",
+    "check:php": "pnpm dlx @php-wasm/cli scripts/roadmap-php-check.php",
     "roadmap:pull": "node scripts/roadmap-pull.js"
   },
   "dependencies": {

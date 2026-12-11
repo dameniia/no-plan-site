@@ -50,14 +50,28 @@ test("saveItems maps 401 to unauthorized", async () => {
 });
 
 test("saveItems maps network failure to error", async () => {
-  assert.deepEqual(await saveItems([], "v1", async () => { throw new TypeError("offline"); }), { status: "error" });
-  assert.deepEqual(await saveItems([], "v1", json({ ok: false }, 500)), { status: "error" });
+  assert.deepEqual(await saveItems([], "v1", async () => { throw new TypeError("offline"); }), { status: "error", code: "network" });
+  assert.deepEqual(await saveItems([], "v1", json({ ok: false }, 500)), { status: "error", code: "unknown" });
 });
 
-test("login maps 200, 401 and 429", async () => {
+test("saveItems passes the server's error code and details on", async () => {
+  assert.deepEqual(
+    await saveItems([], "v1", json({ ok: false, error: "invalid_roadmap", details: ["a: title is empty"] }, 422)),
+    { status: "error", code: "invalid_roadmap", details: ["a: title is empty"] },
+  );
+  assert.deepEqual(await saveItems([], "v1", json({ ok: false, error: "not_configured" }, 503)), { status: "error", code: "not_configured" });
+});
+
+test("getRoadmap adds a cache-buster so a CDN can't serve a stored answer", async () => {
+  let url;
+  await getRoadmap(async (u) => { url = u; return new Response("{}"); });
+  assert.match(url, /^\/api\/roadmap\.php\?t=\d+$/);
+});
+
+test("login maps 200, 401, 503 and failures", async () => {
   assert.equal(await login("pw", json({ ok: true })), "ok");
   assert.equal(await login("pw", json({ ok: false, error: "bad_password" }, 401)), "bad_password");
-  assert.equal(await login("pw", json({ ok: false, error: "rate_limited" }, 429)), "rate_limited");
+  assert.equal(await login("pw", json({ ok: false, error: "not_configured" }, 503)), "not_configured");
   assert.equal(await login("pw", async () => { throw new TypeError("offline"); }), "error");
 });
 

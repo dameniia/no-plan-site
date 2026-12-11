@@ -17,7 +17,9 @@ const post = (action, body, fetchFn) =>
 // live file has been created by a first save.
 export async function getRoadmap(fetchFn = fetch) {
   try {
-    const res = await fetchFn(ROADMAP_ENDPOINT, { cache: "no-store", credentials: "same-origin" });
+    // The query string is a cache-buster: Hostinger's CDN has pinned responses before, and the
+    // answer differs per browser (editor flag), so no stored copy may ever be served.
+    const res = await fetchFn(`${ROADMAP_ENDPOINT}?t=${Date.now()}`, { cache: "no-store", credentials: "same-origin" });
     if (!res.ok) return null;
     const body = await res.json();
     if (body?.ok !== true || typeof body.version !== "string" || !body.version) return null;
@@ -28,26 +30,48 @@ export async function getRoadmap(fetchFn = fetch) {
   }
 }
 
-// { status: "ok", version } | { status: "conflict" } | { status: "unauthorized" } | { status: "error" }
-export async function saveItems(items, baseVersion, fetchFn = fetch) {
+// The server's error code from a failed response, or "unknown" when it isn't our JSON.
+async function errorOf(res) {
   try {
-    const res = await post("save", { items, baseVersion }, fetchFn);
-    if (res.status === 409) return { status: "conflict" };
-    if (res.status === 401) return { status: "unauthorized" };
-    if (!res.ok) return { status: "error" };
     const body = await res.json();
-    return body?.ok === true && body.version ? { status: "ok", version: body.version } : { status: "error" };
+    return typeof body?.error === "string" ? body : { error: "unknown" };
   } catch {
-    return { status: "error" };
+    return { error: "unknown" };
   }
 }
 
-// "ok" | "bad_password" | "rate_limited" | "error"
+// { status: "ok", version } | { status: "conflict" } | { status: "unauthorized" }
+// | { status: "error", code, details? }  (code: a server error code, "network" or "unknown")
+export async function saveItems(items, baseVersion, fetchFn = fetch) {
+  let res;
+  try {
+    res = await post("save", { items, baseVersion }, fetchFn);
+  } catch {
+    return { status: "error", code: "network" };
+  }
+  if (res.status === 409) return { status: "conflict" };
+  if (res.status === 401) return { status: "unauthorized" };
+  if (!res.ok) {
+    const body = await errorOf(res);
+    return Array.isArray(body.details)
+      ? { status: "error", code: body.error, details: body.details }
+      : { status: "error", code: body.error };
+  }
+  try {
+    const body = await res.json();
+    if (body?.ok === true && body.version) return { status: "ok", version: body.version };
+  } catch {
+    // fall through
+  }
+  return { status: "error", code: "unknown" };
+}
+
+// "ok" | "bad_password" | "not_configured" | "error"
 export async function login(password, fetchFn = fetch) {
   try {
     const res = await post("login", { password }, fetchFn);
     if (res.status === 401) return "bad_password";
-    if (res.status === 429) return "rate_limited";
+    if (res.status === 503) return "not_configured";
     if (!res.ok) return "error";
     // A 2xx that isn't our JSON (an empty page, a CDN placeholder) didn't log anyone in.
     const body = await res.json();

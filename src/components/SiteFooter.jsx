@@ -43,7 +43,6 @@ export function SiteFooter() {
 
       <div className="np-footer-base">
         <p>© {year} noplan</p>
-        <a href="https://adameniia.com">Portfolio</a>
       </div>
     </footer>
   );
