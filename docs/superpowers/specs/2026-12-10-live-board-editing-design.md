@@ -137,3 +137,11 @@ The owner picked A.
 
 - Exact markup and styling of the login form (follow `noplan.css`).
 - How to share the validation fixture between `node:test` and PHP checks.
+
+## Revision (2026-12-10, after review)
+
+The password is no longer chosen by the owner: `pnpm roadmap:hash` generates 24 random bytes and
+the config stores its SHA-256. With a password that can't be guessed, the failed-login limit was
+removed (reviews showed every form of it either could be bypassed or let strangers lock the owner
+out), and PBKDF2 was replaced by a single SHA-256 so floods of guesses cost the server nothing.
+The live-list GET carries a `?t=` cache-buster in case Hostinger's CDN ignores `no-store`.

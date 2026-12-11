@@ -2,18 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import data from "../data/roadmap.json";
 import { getRoadmap, saveItems, login as apiLogin, logout as apiLogout } from "./roadmapApi.js";
 import { afterLoginMessage } from "./editorAccess.js";
+import { saveErrorMessage, loginErrorMessage } from "./roadmapMessages.js";
 import { addItem, updateItem, removeItem, moveItem, shipBuild } from "./roadmap.js";
 
-const SAVE_ERROR = import.meta.env.DEV
-  ? "Couldn't save: is pnpm dev running?"
-  : "Couldn't save. Check your connection and try again.";
+const DEV_SAVE_ERROR = "Couldn't save: is pnpm dev running?";
 const CONFLICT_ERROR = "The roadmap changed somewhere else. It has been reloaded; redo your last change.";
 const LOGGED_OUT_ERROR = "You're logged out. Log in again to keep editing.";
-const LOGIN_ERRORS = {
-  bad_password: "Wrong password.",
-  rate_limited: "Too many attempts. Try again in 15 minutes.",
-  error: "Couldn't reach the server. Try again.",
-};
 
 // Local date as YYYY-MM-DD, computed at action time.
 function today() {
@@ -115,7 +109,9 @@ export function useRoadmap() {
             setLoggedOut(true);
             setError(LOGGED_OUT_ERROR);
           } else {
-            setError(SAVE_ERROR);
+            setError(
+              import.meta.env.DEV && result.code === "network" ? DEV_SAVE_ERROR : saveErrorMessage(result),
+            );
           }
         } finally {
           pendingRef.current -= 1;
@@ -152,7 +148,7 @@ export function useRoadmap() {
   const login = useCallback(
     async (password) => {
       const result = await apiLogin(password);
-      if (result !== "ok") return LOGIN_ERRORS[result] ?? LOGIN_ERRORS.error;
+      if (result !== "ok") return loginErrorMessage(result);
       let reached = false;
       const reread = chain.current.then(async () => {
         reached = (await sync()) !== "offline";
