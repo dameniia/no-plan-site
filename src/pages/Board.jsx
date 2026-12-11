@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { SiteNav } from "../components/SiteNav";
 import { SiteFooter } from "../components/SiteFooter";
 import { RoadmapItemForm } from "../components/RoadmapItemForm";
+import { EditorAccess } from "../components/EditorAccess";
 import { useRoadmap } from "../lib/useRoadmap";
 import { BOARD_STATUSES, statusLabel } from "../lib/roadmap";
 import "../css/noplan.css";
@@ -26,9 +27,7 @@ CardBody.propTypes = {
 };
 
 export function Board() {
-  const { items, editable: canEdit, error, add, update, remove, move, ship } = useRoadmap();
-  // Literal DEV check so the bundler drops the editing UI from production builds
-  const editable = import.meta.env.DEV && canEdit;
+  const { items, editable, loggedOut, error, add, update, remove, move, ship, login, logout } = useRoadmap();
   const [editing, setEditing] = useState(null); // null | "new" | item id
   const [dragId, setDragId] = useState(null);
   const [overCard, setOverCard] = useState(null);
@@ -117,9 +116,10 @@ export function Board() {
                 </button>
               </div>
             )}
+            <EditorAccess editable={editable} loggedOut={loggedOut} onLogin={login} onLogout={logout} />
           </header>
 
-          {editable && (error || shipError) && (
+          {(error || shipError) && (
             <p className="np-rm-form-error" role="alert">
               {error || shipError}
             </p>

@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import data from "../data/roadmap.json";
+import { getRoadmap, saveItems, login as apiLogin, logout as apiLogout } from "./roadmapApi.js";
+import { afterLoginMessage } from "./editorAccess.js";
 import { addItem, updateItem, removeItem, moveItem, shipBuild } from "./roadmap.js";
 
-const SAVE_ERROR = "Couldn't save: is pnpm dev running?";
-const CONFLICT_ERROR = "roadmap.json changed outside this page. It has been reloaded; redo your last change.";
+const SAVE_ERROR = import.meta.env.DEV
+  ? "Couldn't save: is pnpm dev running?"
+  : "Couldn't save. Check your connection and try again.";
+const CONFLICT_ERROR = "The roadmap changed somewhere else. It has been reloaded; redo your last change.";
+const LOGGED_OUT_ERROR = "You're logged out. Log in again to keep editing.";
+const LOGIN_ERRORS = {
+  bad_password: "Wrong password.",
+  rate_limited: "Too many attempts. Try again in 15 minutes.",
+  error: "Couldn't reach the server. Try again.",
+};
 
 // Local date as YYYY-MM-DD, computed at action time.
 function today() {
@@ -14,37 +24,13 @@ function today() {
 
 const sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// GET the file as it is on disk: { items, version } or null if the dev server can't be reached.
-async function getRoadmap() {
-  try {
-    const res = await fetch("/__roadmap", { cache: "no-store" });
-    if (!res.ok) return null;
-    const body = await res.json();
-    return body.ok && Array.isArray(body.items) && body.version ? body : null;
-  } catch {
-    return null;
-  }
-}
-
-// PUT the whole list on top of `baseVersion`: { status: "ok", version } | { status: "conflict" } | { status: "error" }.
-async function putItems(items, baseVersion) {
-  try {
-    const res = await fetch("/__roadmap", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items, baseVersion }),
-    });
-    if (res.status === 409) return { status: "conflict" };
-    if (!res.ok) return { status: "error" };
-    const body = await res.json();
-    return body.version ? { status: "ok", version: body.version } : { status: "error" };
-  } catch {
-    return { status: "error" };
-  }
-}
-
-function useEditableRoadmap() {
-  const editable = true;
+// Starts from the list bundled at build time (so the pre-rendered HTML hydrates cleanly),
+// then loads the live list and whether this visitor may edit: always under `pnpm dev`,
+// in production only with the editor cookie (log in at /next?edit).
+export function useRoadmap() {
+  const [editable, setEditable] = useState(false);
+  const [loggedOut, setLoggedOut] = useState(false); // a save was refused: login expired
+  const editorRef = useRef(false); // what the last successful read said about this browser
   const [items, setItems] = useState(data.items);
   const [error, setError] = useState("");
   const itemsRef = useRef(items);
@@ -60,6 +46,13 @@ function useEditableRoadmap() {
   const sync = useCallback(async () => {
     const disk = await getRoadmap();
     if (!disk) return "offline";
+    editorRef.current = disk.editor;
+    setEditable(disk.editor);
+    // No live file yet: keep the bundled list; the first save creates the file.
+    if (disk.items === null) {
+      versionRef.current = disk.version;
+      return "synced";
+    }
     if (disk.version === versionRef.current) return "synced";
     if (sameItems(disk.items, savedRef.current)) {
       versionRef.current = disk.version;
@@ -105,7 +98,7 @@ function useEditableRoadmap() {
           if (failedRef.current) return;
           let result;
           if (versionRef.current === null && (await sync()) === "stale") result = { status: "conflict" };
-          else result = await putItems(next, versionRef.current);
+          else result = await saveItems(next, versionRef.current);
           if (result.status === "ok") {
             savedRef.current = next;
             versionRef.current = result.version;
@@ -117,6 +110,10 @@ function useEditableRoadmap() {
           if (result.status === "conflict") {
             setError(CONFLICT_ERROR);
             refresh();
+          } else if (result.status === "unauthorized") {
+            setEditable(false);
+            setLoggedOut(true);
+            setError(LOGGED_OUT_ERROR);
           } else {
             setError(SAVE_ERROR);
           }
@@ -151,14 +148,31 @@ function useEditableRoadmap() {
   );
   const ship = useCallback((version) => run((list, t) => shipBuild(list, version, t)), [run]);
 
-  return { items, editable, error, add, update, remove, move, ship };
+  // Returns "" once the server treats this browser as the editor, or a message saying why not.
+  const login = useCallback(
+    async (password) => {
+      const result = await apiLogin(password);
+      if (result !== "ok") return LOGIN_ERRORS[result] ?? LOGIN_ERRORS.error;
+      let reached = false;
+      const reread = chain.current.then(async () => {
+        reached = (await sync()) !== "offline";
+      });
+      chain.current = reread;
+      await reread;
+      const message = afterLoginMessage({ reached, editor: editorRef.current });
+      if (!message) {
+        setError("");
+        setLoggedOut(false);
+      }
+      return message;
+    },
+    [sync],
+  );
+
+  const logout = useCallback(async () => {
+    await apiLogout();
+    setEditable(false);
+  }, []);
+
+  return { items, editable, loggedOut, error, add, update, remove, move, ship, login, logout };
 }
-
-const NOOP = () => undefined;
-
-// Production: static data only, so the bundler drops the editing code and the dev endpoint call.
-function useReadonlyRoadmap() {
-  return { items: data.items, editable: false, error: "", add: NOOP, update: NOOP, remove: NOOP, move: NOOP, ship: NOOP };
-}
-
-export const useRoadmap = import.meta.env.DEV ? useEditableRoadmap : useReadonlyRoadmap;

@@ -3,8 +3,9 @@ import PropTypes from "prop-types";
 import { SiteNav } from "../components/SiteNav";
 import { SiteFooter } from "../components/SiteFooter";
 import { RoadmapItemForm } from "../components/RoadmapItemForm";
+import { EditorAccess } from "../components/EditorAccess";
 import { useRoadmap } from "../lib/useRoadmap";
-import { STATUSES, statusLabel, filterItems, sortNewestFirst, listBuilds } from "../lib/roadmap";
+import { STATUSES, statusLabel, filterItems, sortNewestFirst, listBuilds, pickBuild } from "../lib/roadmap";
 import "../css/noplan.css";
 import "../css/roadmap.css";
 
@@ -42,9 +43,7 @@ ItemBody.propTypes = {
 };
 
 export function Roadmap() {
-  const { items, editable: canEdit, error, add, update, remove } = useRoadmap();
-  // Literal DEV check so the bundler drops the editing UI from production builds
-  const editable = import.meta.env.DEV && canEdit;
+  const { items, editable, loggedOut, error, add, update, remove, login, logout } = useRoadmap();
   const [query, setQuery] = useState("");
   const [statuses, setStatuses] = useState([]);
   const [build, setBuild] = useState("");
@@ -61,11 +60,9 @@ export function Roadmap() {
     const known = new Set(STATUSES.map((s) => s.id));
     setQuery(params.get("q") || "");
     setStatuses((params.get("status") || "").split(",").filter((s) => known.has(s)));
-    const b = params.get("build") || "";
-    setBuild(listBuilds(items).includes(b) ? b : "");
+    // Kept as asked: the build may only be in the live list, which loads after this.
+    setBuild(params.get("build") || "");
     setSynced(true);
-    // Mount only: later list changes must not reset the filters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Write filters back to the URL on change, once the initial read has landed.
@@ -84,11 +81,12 @@ export function Roadmap() {
   }, [synced, query, statuses, build]);
 
   const builds = useMemo(() => listBuilds(items), [items]);
+  const activeBuild = pickBuild(build, builds);
   const visible = useMemo(
-    () => sortNewestFirst(filterItems(items, { query, statuses, build })),
-    [items, query, statuses, build],
+    () => sortNewestFirst(filterItems(items, { query, statuses, build: activeBuild })),
+    [items, query, statuses, activeBuild],
   );
-  const filtered = query !== "" || statuses.length > 0 || build !== "";
+  const filtered = query !== "" || statuses.length > 0 || activeBuild !== "";
 
   const toggleStatus = (id) =>
     setStatuses((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
@@ -118,6 +116,7 @@ export function Roadmap() {
             <p className="np-eyebrow">Roadmap</p>
             <h1 className="np-heading">Roadmap</h1>
             <p className="np-body">Everything planned, in progress and released.</p>
+            <EditorAccess editable={editable} loggedOut={loggedOut} onLogin={login} onLogout={logout} />
           </header>
 
           <div className="np-rm-controls">
@@ -148,7 +147,7 @@ export function Roadmap() {
             </div>
             <label className="np-rm-build">
               <span className="np-rm-label">Build</span>
-              <select value={build} onChange={(e) => setBuild(e.target.value)}>
+              <select value={activeBuild} onChange={(e) => setBuild(e.target.value)}>
                 <option value="">All builds</option>
                 {builds.map((b) => (
                   <option key={b} value={b}>
@@ -174,7 +173,7 @@ export function Roadmap() {
             )}
           </div>
 
-          {editable && error && (
+          {error && (
             <p className="np-rm-form-error" role="alert">
               {error}
             </p>

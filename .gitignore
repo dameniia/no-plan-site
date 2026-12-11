@@ -9,3 +9,5 @@ dist-ssr
 .vscode/*
 !.vscode/extensions.json
 .idea
+roadmap-config.php
+roadmap-data/
