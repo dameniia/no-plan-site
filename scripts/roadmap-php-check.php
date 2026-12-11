@@ -34,4 +34,16 @@ $check('visitor_from uses the last X-Forwarded-For entry', visitor_from('6.6.6.6
 $check('visitor_from trims and skips empty entries', visitor_from(' 1.2.3.4 , ', '10.0.0.1') === '1.2.3.4');
 $check('visitor_from falls back to REMOTE_ADDR', visitor_from('', '10.0.0.1') === '10.0.0.1');
 
+// Attempts are counted under one lock before the password check, so parallel requests can't
+// all read a count below the limit; a correct password gives its attempt back.
+$key = 'check:' . bin2hex(random_bytes(8));
+$allowed = 0;
+for ($i = 0; $i < 7; $i++) {
+    $allowed += begin_attempt($key, 5, 900) ? 1 : 0;
+}
+$check('begin_attempt allows 5 attempts in the window, then refuses', $allowed === 5);
+forget_attempt($key);
+$check('forget_attempt gives one attempt back', begin_attempt($key, 5, 900) && !begin_attempt($key, 5, 900));
+$check('attempt keys are independent', begin_attempt($key . 'x', 5, 900));
+
 exit($failed > 0 ? 1 : 0);

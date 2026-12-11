@@ -30,9 +30,13 @@ const NO_FILE_VERSION = 'none';
 const STATUSES = ['backlog', 'planned', 'in-dev', 'in-test', 'ready', 'released'];
 const TITLE_MAX = 120;
 const NOTE_MAX = 500;
-// Failed logins per visitor per window. No global cap: anyone could fill it with made-up
-// addresses and lock the owner out; PBKDF2 and a 12+ character password carry that load.
+// Failed logins per window, counted twice: per visitor (last X-Forwarded-For entry, added by
+// the CDN) and per connecting address (REMOTE_ADDR), which can't be made up by someone who
+// sends requests straight to the origin IP and writes their own X-Forwarded-For. The address
+// limit is higher because CDN edges are shared. No global cap: anyone could fill it and lock
+// the owner out; PBKDF2 and a 12+ character password carry that load.
 const LOGIN_VISITOR_LIMIT = 5;
+const LOGIN_ADDRESS_LIMIT = 20;
 const LOGIN_VISITOR_WINDOW = 900;  // 15 min
 
 function respond(int $status, array $body): never
@@ -111,31 +115,53 @@ function password_matches(string $password, string $stored): bool
     return hash_equals($parts[4], hash_pbkdf2('sha256', $password, $salt, (int) $parts[2], 64));
 }
 
-/** Timestamps of recent failures for $key; $record adds one now. Returns the count before recording. */
-function failures(string $key, int $window, bool $record): int
+/** Runs $fn on the recent attempt timestamps for $key under an exclusive lock and saves what it returns. */
+function with_attempts(string $key, int $window, callable $fn): mixed
 {
     $dir = sys_get_temp_dir() . '/noplan-roadmap-login';
     if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
-        return 0;
+        return null;
     }
     $handle = @fopen($dir . '/' . hash('sha256', $key) . '.json', 'c+');
     if ($handle === false) {
-        return 0;
+        return null;
     }
     flock($handle, LOCK_EX);
     $now = time();
     $stamps = json_decode((string) stream_get_contents($handle), true);
     $stamps = is_array($stamps) ? array_values(array_filter($stamps, fn ($t) => is_int($t) && $t > $now - $window)) : [];
-    $count = count($stamps);
-    if ($record) {
-        $stamps[] = $now;
-    }
+    [$stamps, $result] = $fn($stamps, $now);
     ftruncate($handle, 0);
     rewind($handle);
     fwrite($handle, json_encode($stamps));
     flock($handle, LOCK_UN);
     fclose($handle);
-    return $count;
+    return $result;
+}
+
+/**
+ * Counts a login attempt for $key before the password is checked, so parallel requests can't all
+ * read a count below the limit. False (nothing recorded) when $key used its $limit in the window.
+ */
+function begin_attempt(string $key, int $limit, int $window): bool
+{
+    $allowed = with_attempts($key, $window, function (array $stamps, int $now) use ($limit): array {
+        if (count($stamps) >= $limit) {
+            return [$stamps, false];
+        }
+        $stamps[] = $now;
+        return [$stamps, true];
+    });
+    return $allowed !== false; // null: can't rate limit here; don't block the owner
+}
+
+/** Gives back the attempt begin_attempt() recorded, after a correct password. */
+function forget_attempt(string $key): void
+{
+    with_attempts($key, LOGIN_VISITOR_WINDOW, function (array $stamps): array {
+        array_pop($stamps);
+        return [$stamps, null];
+    });
 }
 
 /**
@@ -263,15 +289,22 @@ if ($action === 'logout') {
 
 if ($action === 'login') {
     $config = require_config();
-    $visitorKey = 'v:' . visitor_from((string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''), (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
-    if (failures($visitorKey, LOGIN_VISITOR_WINDOW, false) >= LOGIN_VISITOR_LIMIT) {
+    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $addressKey = 'a:' . $remote;
+    $visitorKey = 'v:' . visitor_from((string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''), $remote);
+    if (!begin_attempt($addressKey, LOGIN_ADDRESS_LIMIT, LOGIN_VISITOR_WINDOW)) {
+        fail(429, 'rate_limited');
+    }
+    if (!begin_attempt($visitorKey, LOGIN_VISITOR_LIMIT, LOGIN_VISITOR_WINDOW)) {
+        forget_attempt($addressKey);
         fail(429, 'rate_limited');
     }
     $password = (string) (read_body()['password'] ?? '');
     if ($password === '' || !password_matches($password, $config['password_hash'])) {
-        failures($visitorKey, LOGIN_VISITOR_WINDOW, true);
         fail(401, 'bad_password');
     }
+    forget_attempt($visitorKey);
+    forget_attempt($addressKey);
     $expires = time() + SESSION_SECONDS;
     set_editor_cookie($expires . '.' . sign((string) $expires, $config['session_key']), $expires);
     respond(200, ['ok' => true]);

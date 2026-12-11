@@ -52,6 +52,12 @@ export function validateRoadmap(data) {
   return errors;
 }
 
+// The ?build= filter to apply: the requested build once the list has it, else none. A shared
+// link can name a build that's only in the live list, so the request is kept, not dropped.
+export function pickBuild(requested, builds) {
+  return requested && builds.includes(requested) ? requested : "";
+}
+
 export function filterItems(items, { query = "", statuses = [], build = "" } = {}) {
   const q = query.trim().toLowerCase();
   return items.filter((item) => {

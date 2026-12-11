@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import data from "../data/roadmap.json";
 import { getRoadmap, saveItems, login as apiLogin, logout as apiLogout } from "./roadmapApi.js";
+import { afterLoginMessage } from "./editorAccess.js";
 import { addItem, updateItem, removeItem, moveItem, shipBuild } from "./roadmap.js";
 
 const SAVE_ERROR = import.meta.env.DEV
@@ -29,6 +30,7 @@ const sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function useRoadmap() {
   const [editable, setEditable] = useState(false);
   const [loggedOut, setLoggedOut] = useState(false); // a save was refused: login expired
+  const editorRef = useRef(false); // what the last successful read said about this browser
   const [items, setItems] = useState(data.items);
   const [error, setError] = useState("");
   const itemsRef = useRef(items);
@@ -44,6 +46,7 @@ export function useRoadmap() {
   const sync = useCallback(async () => {
     const disk = await getRoadmap();
     if (!disk) return "offline";
+    editorRef.current = disk.editor;
     setEditable(disk.editor);
     // No live file yet: keep the bundled list; the first save creates the file.
     if (disk.items === null) {
@@ -145,18 +148,25 @@ export function useRoadmap() {
   );
   const ship = useCallback((version) => run((list, t) => shipBuild(list, version, t)), [run]);
 
-  // Returns "" on success (editing turns on once the list is re-read) or a message.
+  // Returns "" once the server treats this browser as the editor, or a message saying why not.
   const login = useCallback(
     async (password) => {
       const result = await apiLogin(password);
       if (result !== "ok") return LOGIN_ERRORS[result] ?? LOGIN_ERRORS.error;
-      setError("");
-      setLoggedOut(false);
-      refresh();
-      await chain.current;
-      return "";
+      let reached = false;
+      const reread = chain.current.then(async () => {
+        reached = (await sync()) !== "offline";
+      });
+      chain.current = reread;
+      await reread;
+      const message = afterLoginMessage({ reached, editor: editorRef.current });
+      if (!message) {
+        setError("");
+        setLoggedOut(false);
+      }
+      return message;
     },
-    [refresh],
+    [sync],
   );
 
   const logout = useCallback(async () => {
