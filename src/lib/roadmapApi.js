@@ -48,7 +48,10 @@ export async function login(password, fetchFn = fetch) {
     const res = await post("login", { password }, fetchFn);
     if (res.status === 401) return "bad_password";
     if (res.status === 429) return "rate_limited";
-    return res.ok ? "ok" : "error";
+    if (!res.ok) return "error";
+    // A 2xx that isn't our JSON (an empty page, a CDN placeholder) didn't log anyone in.
+    const body = await res.json();
+    return body?.ok === true ? "ok" : "error";
   } catch {
     return "error";
   }

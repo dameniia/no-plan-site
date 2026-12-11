@@ -77,3 +77,8 @@ test("logout posts to ?action=logout and never throws", async () => {
   assert.ok(url.endsWith("?action=logout"));
   await logout(async () => { throw new TypeError("offline"); });
 });
+
+test("login treats a 200 without ok: true as an error", async () => {
+  assert.equal(await login("pw", async () => new Response("", { status: 200 })), "error");
+  assert.equal(await login("pw", json({ ok: false })), "error");
+});

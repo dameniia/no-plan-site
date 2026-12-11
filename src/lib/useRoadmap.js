@@ -28,6 +28,7 @@ const sameItems = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // in production only with the editor cookie (log in at /next?edit).
 export function useRoadmap() {
   const [editable, setEditable] = useState(false);
+  const [loggedOut, setLoggedOut] = useState(false); // a save was refused: login expired
   const [items, setItems] = useState(data.items);
   const [error, setError] = useState("");
   const itemsRef = useRef(items);
@@ -108,6 +109,7 @@ export function useRoadmap() {
             refresh();
           } else if (result.status === "unauthorized") {
             setEditable(false);
+            setLoggedOut(true);
             setError(LOGGED_OUT_ERROR);
           } else {
             setError(SAVE_ERROR);
@@ -149,6 +151,7 @@ export function useRoadmap() {
       const result = await apiLogin(password);
       if (result !== "ok") return LOGIN_ERRORS[result] ?? LOGIN_ERRORS.error;
       setError("");
+      setLoggedOut(false);
       refresh();
       await chain.current;
       return "";
@@ -161,5 +164,5 @@ export function useRoadmap() {
     setEditable(false);
   }, []);
 
-  return { items, editable, error, add, update, remove, move, ship, login, logout };
+  return { items, editable, loggedOut, error, add, update, remove, move, ship, login, logout };
 }

@@ -43,7 +43,7 @@ ItemBody.propTypes = {
 };
 
 export function Roadmap() {
-  const { items, editable, error, add, update, remove, login, logout } = useRoadmap();
+  const { items, editable, loggedOut, error, add, update, remove, login, logout } = useRoadmap();
   const [query, setQuery] = useState("");
   const [statuses, setStatuses] = useState([]);
   const [build, setBuild] = useState("");
@@ -117,7 +117,7 @@ export function Roadmap() {
             <p className="np-eyebrow">Roadmap</p>
             <h1 className="np-heading">Roadmap</h1>
             <p className="np-body">Everything planned, in progress and released.</p>
-            <EditorAccess editable={editable} onLogin={login} onLogout={logout} />
+            <EditorAccess editable={editable} loggedOut={loggedOut} onLogin={login} onLogout={logout} />
           </header>
 
           <div className="np-rm-controls">

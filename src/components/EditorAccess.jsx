@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import PropTypes from "prop-types";
+import { showLoginForm } from "../lib/editorAccess.js";
 
 // Production-only way into editing: /next?edit or /roadmap?edit shows a password form;
-// once logged in, a "Log out" button. Nothing links here. Under `pnpm dev` editing is always on,
+// once logged in, a "Log out" button. The form also shows after a save is refused because
+// the login expired. Nothing links here. Under `pnpm dev` editing is always on,
 // so this renders nothing. The server checks every save; this is only the door.
-export function EditorAccess({ editable, onLogin, onLogout }) {
+export function EditorAccess({ editable, loggedOut = false, onLogin, onLogout }) {
   const [wantsEdit, setWantsEdit] = useState(false);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -27,7 +29,7 @@ export function EditorAccess({ editable, onLogin, onLogout }) {
     );
   }
 
-  if (!wantsEdit) return null;
+  if (!showLoginForm({ dev: import.meta.env.DEV, editable, wantsEdit, loggedOut })) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -66,6 +68,7 @@ export function EditorAccess({ editable, onLogin, onLogout }) {
 
 EditorAccess.propTypes = {
   editable: PropTypes.bool.isRequired,
+  loggedOut: PropTypes.bool,
   onLogin: PropTypes.func.isRequired,
   onLogout: PropTypes.func.isRequired,
 };

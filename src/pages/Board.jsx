@@ -27,7 +27,7 @@ CardBody.propTypes = {
 };
 
 export function Board() {
-  const { items, editable, error, add, update, remove, move, ship, login, logout } = useRoadmap();
+  const { items, editable, loggedOut, error, add, update, remove, move, ship, login, logout } = useRoadmap();
   const [editing, setEditing] = useState(null); // null | "new" | item id
   const [dragId, setDragId] = useState(null);
   const [overCard, setOverCard] = useState(null);
@@ -116,7 +116,7 @@ export function Board() {
                 </button>
               </div>
             )}
-            <EditorAccess editable={editable} onLogin={login} onLogout={logout} />
+            <EditorAccess editable={editable} loggedOut={loggedOut} onLogin={login} onLogout={logout} />
           </header>
 
           {(error || shipError) && (

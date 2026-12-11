@@ -30,10 +30,10 @@ const NO_FILE_VERSION = 'none';
 const STATUSES = ['backlog', 'planned', 'in-dev', 'in-test', 'ready', 'released'];
 const TITLE_MAX = 120;
 const NOTE_MAX = 500;
-const LOGIN_VISITOR_LIMIT = 5;     // failed logins per visitor per window
+// Failed logins per visitor per window. No global cap: anyone could fill it with made-up
+// addresses and lock the owner out; PBKDF2 and a 12+ character password carry that load.
+const LOGIN_VISITOR_LIMIT = 5;
 const LOGIN_VISITOR_WINDOW = 900;  // 15 min
-const LOGIN_GLOBAL_LIMIT = 30;     // failed logins per hour across everyone
-const LOGIN_GLOBAL_WINDOW = 3600;
 
 function respond(int $status, array $body): never
 {
@@ -138,11 +138,15 @@ function failures(string $key, int $window, bool $record): int
     return $count;
 }
 
-function visitor(): string
+/**
+ * The CDN sits in front of this host, so REMOTE_ADDR can be a shared edge address. The CDN
+ * appends the address it saw to X-Forwarded-For; earlier entries come from the client and
+ * can be made up, so use the last one.
+ */
+function visitor_from(string $forwardedFor, string $remoteAddr): string
 {
-    // The CDN sits in front of this host, so REMOTE_ADDR can be a shared edge address.
-    $forwarded = trim(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''))[0]);
-    return $forwarded !== '' ? $forwarded : (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $entries = array_values(array_filter(array_map('trim', explode(',', $forwardedFor)), fn ($e) => $e !== ''));
+    return $entries !== [] ? $entries[count($entries) - 1] : $remoteAddr;
 }
 
 /** Same rules and wording as validateRoadmap() in src/lib/roadmap.js. */
@@ -211,8 +215,8 @@ function read_body(): array
 
 // --- Routing -----------------------------------------------------------------------------
 
-// Included by scripts/roadmap-php-check.php for its helpers only.
-if (get_included_files()[0] !== __FILE__) {
+// scripts/roadmap-php-check.php defines this to load the helpers without routing.
+if (defined('ROADMAP_HELPERS_ONLY')) {
     return;
 }
 
@@ -259,15 +263,13 @@ if ($action === 'logout') {
 
 if ($action === 'login') {
     $config = require_config();
-    $visitorKey = 'v:' . visitor();
-    if (failures($visitorKey, LOGIN_VISITOR_WINDOW, false) >= LOGIN_VISITOR_LIMIT
-        || failures('global', LOGIN_GLOBAL_WINDOW, false) >= LOGIN_GLOBAL_LIMIT) {
+    $visitorKey = 'v:' . visitor_from((string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''), (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    if (failures($visitorKey, LOGIN_VISITOR_WINDOW, false) >= LOGIN_VISITOR_LIMIT) {
         fail(429, 'rate_limited');
     }
     $password = (string) (read_body()['password'] ?? '');
     if ($password === '' || !password_matches($password, $config['password_hash'])) {
         failures($visitorKey, LOGIN_VISITOR_WINDOW, true);
-        failures('global', LOGIN_GLOBAL_WINDOW, true);
         fail(401, 'bad_password');
     }
     $expires = time() + SESSION_SECONDS;
