@@ -5,9 +5,9 @@ import { SiteFooter } from "../components/SiteFooter";
 import { InfluencerReel } from "../components/InfluencerReel";
 import { ParallaxBand } from "../components/ParallaxBand";
 import { INFLUENCERS } from "../data/influencers";
-import roadmap from "../data/roadmap.json";
 import { summarize, statusLabel } from "../lib/roadmap";
-import { useEffect, useRef } from "react";
+import { useRoadmap } from "../lib/useRoadmap";
+import { useEffect, useMemo, useRef } from "react";
 import PropTypes from "prop-types";
 import "../css/noplan.css";
 
@@ -62,8 +62,6 @@ const TECH = [
   { name: "HealthKit", desc: "Integrates with Apple Health and reads completed workouts from Apple Watch, so closing a ring logs the session for you." },
 ];
 
-const summary = summarize(roadmap.items);
-
 // Hero screen recording (Cloudinary). Until `src` is set, the hero shows the static mockup.
 const HERO_VIDEO = {
   src: "https://res.cloudinary.com/dvhlgdwdh/video/upload/f_auto,q_auto/v1795557102/hero_video_3_wlv4um.mp4",
@@ -94,6 +92,9 @@ Phone.propTypes = {
 };
 
 export function NoPlan() {
+  // Bundled list on first render (matches the pre-rendered HTML), then the live list.
+  const { items: roadmapItems } = useRoadmap();
+  const summary = useMemo(() => summarize(roadmapItems), [roadmapItems]);
   const heroVideoRef = useRef(null);
 
   // React doesn't reliably set the `muted` attribute, which blocks autoplay in some

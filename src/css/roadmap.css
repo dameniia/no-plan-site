@@ -262,3 +262,18 @@
 @media (max-width: 600px) {
   .np-board-cols { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Production editor login (/next?edit, /roadmap?edit) and log out */
+.np-editor-login { max-width: 360px; margin: 16px 0 0; }
+.np-editor-login .np-pill:disabled { opacity: 0.4; cursor: wait; }
+.np-editor-access { margin-top: 12px; }
+.np-editor-logout {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--np-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
