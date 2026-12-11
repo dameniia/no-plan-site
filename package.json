@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "test": "node --test \"src/**/*.test.js\" \"scripts/**/*.test.js\"",
     "preview": "vite preview",
-    "roadmap:hash": "node scripts/roadmap-hash.js"
+    "roadmap:hash": "node scripts/roadmap-hash.js",
+    "check:php": "npx -y @php-wasm/cli scripts/roadmap-php-check.php"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.0",
