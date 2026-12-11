@@ -1,10 +1,12 @@
 // Dev-only: lets the roadmap pages save src/data/roadmap.json while `pnpm dev` runs.
 // Mirrors nothing in production (Vite `apply: 'serve'`) and is never deployed.
 //
-// GET  /__roadmap -> { ok, items, version }  (version = sha1 of the file's bytes)
-// PUT  /__roadmap { items, baseVersion } -> { ok, version }, or 409 "conflict" when the
-//      file changed since the page loaded it (other tab, editor, git), so a stale page
-//      never overwrites someone else's edit.
+// Speaks the same protocol as public/api/roadmap.php, minus the password:
+// GET  /__roadmap -> { ok, items, version, editor: true }  (version = sha1 of the file's bytes)
+// POST /__roadmap?action=save (or PUT) { items, baseVersion } -> { ok, version }, or 409
+//      "conflict" when the file changed since the page loaded it (other tab, editor, git),
+//      so a stale page never overwrites someone else's edit.
+// POST /__roadmap?action=login | logout -> { ok: true } (no-op: dev needs no login)
 import { createHash } from 'node:crypto'
 import { readFile, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -39,6 +41,17 @@ export function isAllowedOrigin(originHeader, hostHeader) {
   try { return new URL(originHeader).host === hostHeader } catch { return false }
 }
 
+const POST_ACTIONS = new Set(['save', 'login', 'logout'])
+
+// Which handler a request goes to, or null for 405.
+export function routeOf(method, url) {
+  if (method === 'GET') return 'read'
+  if (method === 'PUT') return 'save'
+  if (method !== 'POST') return null
+  const action = new URL(url, 'http://dev').searchParams.get('action')
+  return POST_ACTIONS.has(action) ? action : null
+}
+
 export function roadmapDevStore() {
   let root = process.cwd()
   return {
@@ -56,19 +69,20 @@ export function roadmapDevStore() {
           res.setHeader('Cache-Control', 'no-store')
           res.end(JSON.stringify(body))
         }
-        if (req.method !== 'GET' && req.method !== 'PUT') {
-          return reply(405, { ok: false, error: 'method_not_allowed' })
-        }
+        const route = routeOf(req.method, req.url)
+        if (route === null) return reply(405, { ok: false, error: 'method_not_allowed' })
 
         if (!isAllowedOrigin(req.headers.origin, req.headers.host)) {
           return reply(403, { ok: false, error: 'forbidden_origin' })
         }
 
-        if (req.method === 'GET') {
+        if (route === 'login' || route === 'logout') return reply(200, { ok: true })
+
+        if (route === 'read') {
           readFile(file())
             .then((bytes) => {
               const { items } = JSON.parse(bytes.toString('utf8'))
-              reply(200, { ok: true, items, version: versionOf(bytes) })
+              reply(200, { ok: true, items, version: versionOf(bytes), editor: true })
             })
             .catch(() => reply(500, { ok: false, error: 'read_failed' }))
           return undefined

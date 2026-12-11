@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseRoadmapBody, isAllowedOrigin, versionOf } from "./roadmap-dev-store.js";
+import { parseRoadmapBody, isAllowedOrigin, versionOf, routeOf } from "./roadmap-dev-store.js";
 
 const V = versionOf("current file bytes");
 const body = (data, baseVersion = V) => JSON.stringify({ ...data, baseVersion });
@@ -61,4 +61,14 @@ test("isAllowedOrigin", () => {
   assert.equal(isAllowedOrigin("http://localhost:5174", "localhost:5174"), true);
   assert.equal(isAllowedOrigin("https://evil.example", "localhost:5174"), false);
   assert.equal(isAllowedOrigin("not a url", "localhost:5174"), false);
+});
+
+test("routeOf maps methods and actions to handlers", () => {
+  assert.equal(routeOf("GET", "/"), "read");
+  assert.equal(routeOf("PUT", "/"), "save");
+  assert.equal(routeOf("POST", "/?action=save"), "save");
+  assert.equal(routeOf("POST", "/?action=login"), "login");
+  assert.equal(routeOf("POST", "/?action=logout"), "logout");
+  assert.equal(routeOf("POST", "/"), null);
+  assert.equal(routeOf("DELETE", "/"), null);
 });
