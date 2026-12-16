@@ -46,6 +46,20 @@ function promo_validate_request(array $body, string $clientHeader): ?string
             return 'bad_request';
         }
     }
+    if (array_key_exists('fallbacks', $body) && $body['fallbacks'] !== 'default') {
+        return 'bad_request'; // anything else could name a pricier model
+    }
+    foreach ($body['tools'] ?? [] as $tool) {
+        // Custom tools only: server tools (web search, code execution) bill per use, outside the budget math.
+        if (
+            !is_array($tool)
+            || !isset($tool['name']) || !is_string($tool['name'])
+            || !isset($tool['input_schema']) || !is_array($tool['input_schema'])
+            || (array_key_exists('type', $tool) && $tool['type'] !== 'custom')
+        ) {
+            return 'bad_request';
+        }
+    }
     if (isset($body['output_config']['effort']) && !in_array($body['output_config']['effort'], PROMO_ALLOWED_EFFORT, true)) {
         return 'bad_request';
     }
@@ -105,7 +119,12 @@ function promo_record_cost(array $state, float $usd): array
 /** [status, code] to send instead of Anthropic's answer when it means the promo is paused; null to pass it through. */
 function promo_upstream_override(int $status, string $body): ?array
 {
-    if (stripos($body, 'spend limit') !== false) {
+    if ($status < 400) {
+        return null;
+    }
+    $parsed = json_decode($body, true);
+    $text = is_array($parsed) ? ($parsed['error']['message'] ?? '') : $body;
+    if (is_string($text) && stripos($text, 'spend limit') !== false) {
         return [429, 'promo_paused_month'];
     }
     if ($status === 401 || $status === 403) {

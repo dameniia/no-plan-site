@@ -180,5 +180,142 @@
     },
     "client": "curl/8",
     "expected": "bad_request"
+  },
+  {
+    "name": "fallbacks default string valid",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "fallbacks": "default"
+    },
+    "client": "ios/1.3",
+    "expected": null
+  },
+  {
+    "name": "fallbacks array of other model",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "fallbacks": [
+        {
+          "model": "claude-opus-5-5"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "fallbacks other string",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "fallbacks": "opus"
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "custom tool with explicit type valid",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "tools": [
+        {
+          "name": "add_exercise",
+          "description": "Add one",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          },
+          "type": "custom"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": null
+  },
+  {
+    "name": "server tool web_search",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "tools": [
+        {
+          "type": "web_search_20260318",
+          "name": "web_search"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "tool without input_schema",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "tools": [
+        {
+          "name": "x"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "tool not an object",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "tools": [
+        "x"
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
   }
 ]

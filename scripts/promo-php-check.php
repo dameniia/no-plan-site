@@ -48,6 +48,9 @@ $check('record_cost adds spend', $near($s['spend'], 0.75) && $s['calls'] === [])
 
 $spendBody = '{"error":{"type":"invalid_request_error","message":"Your workspace has reached its monthly Spend Limit"}}';
 $check('override: spend limit message', promo_upstream_override(400, $spendBody) === [429, 'promo_paused_month']);
+$check('override: 200 mentioning spend limit passes through', promo_upstream_override(200, $spendBody) === null);
+$check('override: spend limit in raw non-JSON body', promo_upstream_override(400, 'Spend Limit reached') === [429, 'promo_paused_month']);
+$check('override: spend limit outside error.message ignored', promo_upstream_override(400, '{"error":{"type":"invalid_request_error","message":"bad"},"note":"spend limit"}') === null);
 $check('override: 401 pauses', promo_upstream_override(401, '{}') === [503, 'promo_paused']);
 $check('override: 403 pauses', promo_upstream_override(403, '{}') === [503, 'promo_paused']);
 $check('override: 529 passes through', promo_upstream_override(529, '{"error":{"type":"overloaded_error","message":"Overloaded"}}') === null);
