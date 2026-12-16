@@ -113,8 +113,8 @@ const GROUPS = [
           <p>
             You choose in Profile. <strong>On-device</strong> is the default and runs entirely on
             your iPhone; it needs an iPhone that supports Apple Intelligence, on iOS 26 or later.{" "}
-            <strong>Claude</strong> or <strong>ChatGPT</strong> give fuller answers and use your
-            own API key.
+            <strong>Claude</strong> or <strong>ChatGPT</strong> give fuller answers: try Claude
+            free for 30 actions, or add your own API key.
           </p>
         ),
       },
@@ -122,10 +122,10 @@ const GROUPS = [
         q: "Why do Claude and ChatGPT need my own API key?",
         a: (
           <p>
-            noplan has no server and no subscription, so there&apos;s nothing in between: your
-            iPhone talks to the provider directly and the provider bills you for what you use. Get
-            a key at console.anthropic.com or platform.openai.com and paste it in Profile. It&apos;s
-            stored in the iOS Keychain on that iPhone only.
+            noplan has no subscription. With your own key, your iPhone talks to the provider
+            directly and the provider bills you for what you use. Get a key at
+            console.anthropic.com or platform.openai.com and paste it in Profile. It&apos;s stored
+            in the iOS Keychain on that iPhone only. The free Claude trial needs no key.
           </p>
         ),
       },
@@ -136,6 +136,17 @@ const GROUPS = [
             With on-device AI, nothing leaves your iPhone. With Claude or ChatGPT, the provider you
             picked receives what it needs to answer: your profile answers, logged workout history,
             your messages and any equipment photos you scan. Apple Health data is never sent.
+          </p>
+        ),
+      },
+      {
+        q: "Does noplan have a server?",
+        a: (
+          <p>
+            Only one, and only for free Claude. Tap Start free Claude and your requests pass
+            through a relay at no-plan.app to Anthropic. It stores none of your content. It keeps
+            a daily count per hashed internet address to limit abuse, deleted every day. Own-key
+            Claude and ChatGPT go straight from your iPhone to the provider.
           </p>
         ),
       },
