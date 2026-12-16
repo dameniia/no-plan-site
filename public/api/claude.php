@@ -148,3 +148,145 @@ function promo_error(string $code): array
 if (defined('PROMO_HELPERS_ONLY')) {
     return;
 }
+
+// ---- Routing (skipped when the file is included for the helper checks) ----
+
+const PROMO_UPSTREAM_URL = 'https://api.anthropic.com/v1/messages';
+const PROMO_BASE_DIR = __DIR__ . '/../..'; // public_html/api -> the account home, outside the web root
+
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+
+function promo_respond(int $status, string $body): never
+{
+    http_response_code($status);
+    echo $body;
+    exit;
+}
+
+function promo_fail(int $status, string $code): never
+{
+    promo_respond($status, json_encode(promo_error($code)));
+}
+
+/** Opens and exclusively locks the usage file; null when it can't be used. */
+function promo_open_data()
+{
+    $dir = PROMO_BASE_DIR . '/promo-data';
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+        return null;
+    }
+    $handle = @fopen($dir . '/usage.json', 'c+');
+    if ($handle === false) {
+        return null;
+    }
+    if (!flock($handle, LOCK_EX)) {
+        fclose($handle);
+        return null;
+    }
+    return $handle;
+}
+
+function promo_read_state($handle, string $today): array
+{
+    $stored = json_decode((string) stream_get_contents($handle), true);
+    return promo_roll_day(is_array($stored) ? $stored : null, $today);
+}
+
+/** Writes the state back, then unlocks and closes. */
+function promo_write_close($handle, array $state): void
+{
+    ftruncate($handle, 0);
+    rewind($handle);
+    fwrite($handle, json_encode($state));
+    fflush($handle);
+    flock($handle, LOCK_UN);
+    fclose($handle);
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    header('Allow: POST');
+    promo_fail(405, 'method_not_allowed');
+}
+if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > PROMO_MAX_BODY) {
+    promo_fail(413, 'bad_request');
+}
+
+$configFile = PROMO_BASE_DIR . '/promo-config.php';
+$config = is_file($configFile) ? @include $configFile : null;
+if (
+    !is_array($config)
+    || ($config['enabled'] ?? false) !== true
+    || !is_string($config['api_key'] ?? null) || $config['api_key'] === ''
+    || !is_string($config['salt'] ?? null) || strlen($config['salt']) < 32
+    || !is_numeric($config['daily_budget_usd'] ?? null)
+    || !is_int($config['per_address_daily_calls'] ?? null)
+) {
+    promo_fail(503, 'promo_paused');
+}
+
+$raw = (string) file_get_contents('php://input', false, null, 0, PROMO_MAX_BODY + 1);
+if (strlen($raw) > PROMO_MAX_BODY) {
+    promo_fail(413, 'bad_request');
+}
+$body = json_decode($raw, true);
+if (!is_array($body) || promo_validate_request($body, (string) ($_SERVER['HTTP_X_NOPLAN_CLIENT'] ?? '')) !== null) {
+    promo_fail(400, 'bad_request');
+}
+
+// Behind the CDN the last X-Forwarded-For entry is the one our own edge appended.
+$forwarded = array_map('trim', explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')));
+$ip = end($forwarded) ?: (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+$addr = hash('sha256', $config['salt'] . $ip);
+$today = gmdate('Y-m-d');
+
+$handle = promo_open_data();
+if ($handle === null) {
+    promo_fail(503, 'promo_paused');
+}
+$state = promo_read_state($handle, $today);
+$limit = promo_limit($state, $addr, (float) $config['daily_budget_usd'], $config['per_address_daily_calls']);
+if ($limit !== null) {
+    promo_write_close($handle, $state);
+    promo_fail(429, $limit);
+}
+promo_write_close($handle, promo_record_call($state, $addr));
+
+set_time_limit(200);
+$curl = curl_init(PROMO_UPSTREAM_URL);
+curl_setopt_array($curl, [
+    CURLOPT_POST => true,
+    CURLOPT_POSTFIELDS => $raw,
+    CURLOPT_HTTPHEADER => [
+        'x-api-key: ' . $config['api_key'],
+        'anthropic-version: 2023-06-01',
+        'anthropic-beta: server-side-fallback-2026-07-01',
+        'content-type: application/json',
+    ],
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_CONNECTTIMEOUT => 10,
+    CURLOPT_TIMEOUT => 180,
+]);
+$upstreamBody = curl_exec($curl);
+$upstreamStatus = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+curl_close($curl);
+if (!is_string($upstreamBody) || $upstreamStatus === 0) {
+    promo_fail(502, 'upstream_unreachable');
+}
+
+$override = promo_upstream_override($upstreamStatus, $upstreamBody);
+if ($override !== null) {
+    promo_fail($override[0], $override[1]);
+}
+
+if ($upstreamStatus >= 200 && $upstreamStatus < 300) {
+    $parsed = json_decode($upstreamBody, true);
+    $usage = is_array($parsed) && is_array($parsed['usage'] ?? null) ? $parsed['usage'] : [];
+    $handle = promo_open_data();
+    if ($handle !== null) {
+        $state = promo_read_state($handle, gmdate('Y-m-d'));
+        promo_write_close($handle, promo_record_cost($state, promo_cost_usd($usage)));
+    }
+}
+promo_respond($upstreamStatus, $upstreamBody);
