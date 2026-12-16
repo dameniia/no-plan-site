@@ -2,10 +2,14 @@
 declare(strict_types=1);
 
 // noplan free-Claude promo relay: the iOS app POSTs an Anthropic Messages API body; this file
-// checks it and forwards it with the owner's key (routing and forwarding are added separately).
-// Stores nothing about people or prompts. Persisted state is one small JSON file in the system
-// temp dir holding today's date, today's dollar spend and per-address call counts, where the
-// address is a salted hash, never the raw IP. It resets when the date changes.
+// checks it, then forwards it to Anthropic with the owner's key (routing is at the bottom of this file).
+// Stores nothing about people or prompts. Persisted state is one small JSON file,
+// BASE_DIR/promo-data/usage.json (the account home, above public_html), holding today's date, today's
+// dollar spend and per-address call counts, where the address is a salted hash, never the raw IP.
+// It resets on the first request of each new day. Before forwarding, a worst-case cost (max_tokens at
+// the output price plus the body's bytes / 3 at the input price) is reserved against the daily budget
+// under the file lock; after the answer it is settled to the real cost (2xx), refunded (4xx, which
+// Anthropic doesn't bill) or kept (5xx, timeout, network error). The lock is never held during the call.
 // The pure helpers below are covered by scripts/promo-php-check.php (`pnpm check:php`).
 
 const PROMO_MODEL = 'claude-sonnet-5-5';
@@ -92,10 +96,16 @@ function promo_roll_day(?array $state, string $today): array
     return $state;
 }
 
-/** 'promo_paused_today' once the daily budget is spent, else 'rate_limited' for a busy address, else null. */
-function promo_limit(array $state, string $addr, float $dailyBudget, int $perAddr): ?string
+/** True when reserving $reservation more dollars keeps today's spend within the budget. */
+function promo_fits_budget(array $state, float $reservation, float $dailyBudget): bool
 {
-    if ((float) $state['spend'] >= $dailyBudget) {
+    return (float) $state['spend'] + $reservation <= $dailyBudget;
+}
+
+/** 'promo_paused_today' once the daily budget is spent or $reservation wouldn't fit, else 'rate_limited' for a busy address, else null. */
+function promo_limit(array $state, string $addr, float $dailyBudget, int $perAddr, float $reservation = 0.0): ?string
+{
+    if ((float) $state['spend'] >= $dailyBudget || !promo_fits_budget($state, $reservation, $dailyBudget)) {
         return 'promo_paused_today';
     }
     if ((int) ($state['calls'][$addr] ?? 0) >= $perAddr) {
@@ -104,15 +114,35 @@ function promo_limit(array $state, string $addr, float $dailyBudget, int $perAdd
     return null;
 }
 
-function promo_record_call(array $state, string $addr): array
+/** Worst-case dollar cost of one call: every max_token at the output price, plus the body at ~3 bytes per input token. */
+function promo_reservation_usd(int $maxTokens, int $bodyBytes): float
 {
-    $state['calls'][$addr] = (int) ($state['calls'][$addr] ?? 0) + 1;
+    return ($maxTokens * PROMO_PRICE_OUTPUT + (int) ceil($bodyBytes / 3) * PROMO_PRICE_INPUT) / 1000000;
+}
+
+/** Adds a reservation to today's spend before the call goes out. */
+function promo_reserve(array $state, float $usd): array
+{
+    $state['spend'] = (float) $state['spend'] + $usd;
     return $state;
 }
 
-function promo_record_cost(array $state, float $usd): array
+/** Swaps a reservation for the real cost (0 for a refund); spend never goes below 0. */
+function promo_settle(array $state, float $reserved, float $actual): array
 {
-    $state['spend'] = (float) $state['spend'] + $usd;
+    $state['spend'] = max(0.0, (float) $state['spend'] - $reserved + $actual);
+    return $state;
+}
+
+/** True for `application/json`, with or without parameters such as `; charset=utf-8`. */
+function promo_is_json_content_type(string $header): bool
+{
+    return strtolower(trim(explode(';', $header, 2)[0])) === 'application/json';
+}
+
+function promo_record_call(array $state, string $addr): array
+{
+    $state['calls'][$addr] = (int) ($state['calls'][$addr] ?? 0) + 1;
     return $state;
 }
 
@@ -126,6 +156,9 @@ function promo_upstream_override(int $status, string $body): ?array
     $text = is_array($parsed) ? ($parsed['error']['message'] ?? '') : $body;
     if (is_string($text) && stripos($text, 'spend limit') !== false) {
         return [429, 'promo_paused_month'];
+    }
+    if (is_string($text) && stripos($text, 'credit balance') !== false) {
+        return [503, 'promo_paused'];
     }
     if ($status === 401 || $status === 403) {
         return [503, 'promo_paused'];
@@ -208,15 +241,23 @@ function promo_read_state($handle, string $today): array
     return promo_roll_day(is_array($stored) ? $stored : null, $today);
 }
 
-/** Writes the state back, then unlocks and closes. */
-function promo_write_close($handle, array $state): void
+/** Writes the state back, then unlocks and closes; false when the write didn't land. */
+function promo_write_close($handle, array $state): bool
 {
-    ftruncate($handle, 0);
-    rewind($handle);
-    fwrite($handle, json_encode($state));
-    fflush($handle);
+    $json = (string) json_encode($state);
+    $ok = ftruncate($handle, 0) && rewind($handle) && fwrite($handle, $json) === strlen($json) && fflush($handle);
     flock($handle, LOCK_UN);
     fclose($handle);
+    return $ok;
+}
+
+/** Swaps the reservation for the real cost under the lock; logs one line (no personal data) if it can't. */
+function promo_settle_spend(float $reserved, float $actual): void
+{
+    $handle = promo_open_data();
+    if ($handle === null || !promo_write_close($handle, promo_settle(promo_read_state($handle, gmdate('Y-m-d')), $reserved, $actual))) {
+        error_log('noplan promo: could not settle spend (reserved ' . $reserved . ', actual ' . $actual . ')');
+    }
 }
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -225,6 +266,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 }
 if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > PROMO_MAX_BODY) {
     promo_fail(413, 'bad_request');
+}
+if (!promo_is_json_content_type((string) ($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? ''))) {
+    promo_fail(400, 'bad_request');
 }
 
 $configFile = PROMO_BASE_DIR . '/promo-config.php';
@@ -268,12 +312,15 @@ if ($handle === null) {
     promo_fail(503, 'promo_paused');
 }
 $state = promo_read_state($handle, $today);
-$limit = promo_limit($state, $addr, (float) $config['daily_budget_usd'], $config['per_address_daily_calls']);
+$reserved = promo_reservation_usd($body['max_tokens'], strlen($canonical));
+$limit = promo_limit($state, $addr, (float) $config['daily_budget_usd'], $config['per_address_daily_calls'], $reserved);
 if ($limit !== null) {
     promo_write_close($handle, $state);
     promo_fail(429, $limit);
 }
-promo_write_close($handle, promo_record_call($state, $addr));
+if (!promo_write_close($handle, promo_reserve(promo_record_call($state, $addr), $reserved))) {
+    promo_fail(503, 'promo_paused'); // an unrecorded reservation could overspend: fail closed
+}
 
 set_time_limit(200);
 $curl = curl_init(PROMO_UPSTREAM_URL);
@@ -292,23 +339,24 @@ curl_setopt_array($curl, [
 ]);
 $upstreamBody = curl_exec($curl);
 $upstreamStatus = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-curl_close($curl);
 if (!is_string($upstreamBody) || $upstreamStatus === 0) {
-    promo_fail(502, 'upstream_unreachable');
-}
-
-$override = promo_upstream_override($upstreamStatus, $upstreamBody);
-if ($override !== null) {
-    promo_fail($override[0], $override[1]);
+    promo_fail(502, 'upstream_unreachable'); // keeps the reservation: Anthropic may have billed it
 }
 
 if ($upstreamStatus >= 200 && $upstreamStatus < 300) {
     $parsed = json_decode($upstreamBody, true);
     $usage = is_array($parsed) && is_array($parsed['usage'] ?? null) ? $parsed['usage'] : [];
-    $handle = promo_open_data();
-    if ($handle !== null) {
-        $state = promo_read_state($handle, gmdate('Y-m-d'));
-        promo_write_close($handle, promo_record_cost($state, promo_cost_usd($usage)));
+    $model = is_array($parsed) && is_string($parsed['model'] ?? null) ? $parsed['model'] : '';
+    if ($model !== PROMO_MODEL) {
+        error_log('noplan promo: priced at ' . PROMO_MODEL . ' rates but answered by model ' . substr(preg_replace('/[^A-Za-z0-9._:-]/', '', $model), 0, 64));
     }
+    promo_settle_spend($reserved, promo_cost_usd($usage));
+} elseif ($upstreamStatus >= 400 && $upstreamStatus < 500) {
+    promo_settle_spend($reserved, 0.0); // Anthropic doesn't bill 4xx: refund
+} // 5xx and anything else keeps the reservation
+
+$override = promo_upstream_override($upstreamStatus, $upstreamBody);
+if ($override !== null) {
+    promo_fail($override[0], $override[1]);
 }
 promo_respond($upstreamStatus, $upstreamBody);

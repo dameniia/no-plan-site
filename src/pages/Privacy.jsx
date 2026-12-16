@@ -88,7 +88,7 @@ export function Privacy() {
               returns the answer. It does not store or log the content of requests or answers, and
               it never sees your API key because there isn&apos;t one. For abuse limits the relay stores
               only a UTC date, the day&apos;s spend, and a count of calls per salted hash of your
-              internet address (not the address itself). That record is replaced each day. noplan&apos;s web host (and its CDN) may keep standard access logs, including IP addresses, outside noplan&apos;s control.
+              internet address (not the address itself). That record is replaced on the first request of each new day. noplan&apos;s web host (and its CDN) may keep standard access logs, including IP addresses, outside noplan&apos;s control.
               Anthropic handles the data under its own terms:{" "}
               <a href="https://www.anthropic.com/legal/privacy">Anthropic privacy policy</a>.
               Nothing is sent this way until you tap Start free Claude.
@@ -118,8 +118,9 @@ export function Privacy() {
             Profile → <strong>Erase All Data</strong> removes everything noplan has stored on your
             device. Deleting the app does the same. Workouts already saved to Apple Health can be
             removed in the Health app. Data already sent to an AI provider is governed by that
-            provider&apos;s retention policy. Erasing your data does not refill your free Claude
-            actions.
+            provider&apos;s retention policy. A small counter of free Claude actions left is kept in
+            this iPhone&apos;s Keychain and stays after erasing or deleting the app, so the free
+            actions aren&apos;t handed out again.
           </p>
 
           <h2>This website</h2>

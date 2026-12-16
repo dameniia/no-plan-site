@@ -145,7 +145,7 @@ const GROUPS = [
           <p>
             Only one, and only for free Claude. Tap Start free Claude and your requests pass
             through a relay at no-plan.app to Anthropic. The relay stores none of your content. It keeps
-            a daily count per hashed internet address to limit abuse, replaced each day. The web host may keep standard access logs. Own-key
+            a daily count per hashed internet address to limit abuse, replaced on the first request of each new day. The web host may keep standard access logs. Own-key
             Claude and ChatGPT go straight from your iPhone to the provider.
           </p>
         ),
@@ -180,7 +180,9 @@ const GROUPS = [
           <p>
             Profile → <strong>Erase All Data</strong> removes everything noplan stored on your
             iPhone. Deleting the app does the same. Workouts saved to Apple Health can be removed
-            in the Health app.
+            in the Health app. A small counter of free Claude actions left is kept in this
+            iPhone&apos;s Keychain and stays after erasing or deleting the app, so the free actions
+            aren&apos;t handed out again.
           </p>
         ),
       },
