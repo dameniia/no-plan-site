@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr && node scripts/prerender.js",
     "lint": "eslint .",
+    "check:php": "pnpm dlx @php-wasm/cli scripts/promo-php-check.php",
     "preview": "vite preview"
   },
   "dependencies": {
