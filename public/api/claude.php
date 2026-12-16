@@ -133,6 +133,20 @@ function promo_upstream_override(int $status, string $body): ?array
     return null;
 }
 
+/** The body re-encoded from one parse (objects kept, so `{}` stays `{}`), or null if it isn't a JSON object. Duplicate keys collapse to the last, the value validation saw. */
+function promo_canonical_body(string $raw): ?string
+{
+    try {
+        $obj = json_decode($raw, false, 512, JSON_THROW_ON_ERROR);
+        if (!$obj instanceof stdClass) {
+            return null;
+        }
+        return json_encode($obj, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR);
+    } catch (\Throwable) {
+        return null;
+    }
+}
+
 function promo_error(string $code): array
 {
     $messages = [
@@ -214,7 +228,11 @@ if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > PROMO_MAX_BODY) {
 }
 
 $configFile = PROMO_BASE_DIR . '/promo-config.php';
-$config = is_file($configFile) ? @include $configFile : null;
+try {
+    $config = is_file($configFile) ? @include $configFile : null;
+} catch (\Throwable) {
+    $config = null; // a ParseError in the config must fail closed, not 500
+}
 if (
     !is_array($config)
     || ($config['enabled'] ?? false) !== true
@@ -231,7 +249,11 @@ if (strlen($raw) > PROMO_MAX_BODY) {
     promo_fail(413, 'bad_request');
 }
 $body = json_decode($raw, true);
-if (!is_array($body) || promo_validate_request($body, (string) ($_SERVER['HTTP_X_NOPLAN_CLIENT'] ?? '')) !== null) {
+$canonical = promo_canonical_body($raw);
+if (
+    !is_array($body) || $canonical === null
+    || promo_validate_request($body, (string) ($_SERVER['HTTP_X_NOPLAN_CLIENT'] ?? '')) !== null
+) {
     promo_fail(400, 'bad_request');
 }
 
@@ -257,7 +279,7 @@ set_time_limit(200);
 $curl = curl_init(PROMO_UPSTREAM_URL);
 curl_setopt_array($curl, [
     CURLOPT_POST => true,
-    CURLOPT_POSTFIELDS => $raw,
+    CURLOPT_POSTFIELDS => $canonical,
     CURLOPT_HTTPHEADER => [
         'x-api-key: ' . $config['api_key'],
         'anthropic-version: 2023-06-01',

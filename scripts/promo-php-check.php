@@ -55,6 +55,14 @@ $check('override: 401 pauses', promo_upstream_override(401, '{}') === [503, 'pro
 $check('override: 403 pauses', promo_upstream_override(403, '{}') === [503, 'promo_paused']);
 $check('override: 529 passes through', promo_upstream_override(529, '{"error":{"type":"overloaded_error","message":"Overloaded"}}') === null);
 
+$dup = promo_canonical_body('{"model":"claude-opus","model":"claude-sonnet-5-5","max_tokens":5}');
+$check('canonical: duplicate model keys collapse to the validated value', $dup !== null && substr_count($dup, '"model"') === 1 && str_contains($dup, '"model":"claude-sonnet-5-5"'), (string) $dup);
+$check('canonical: empty object survives', str_contains((string) promo_canonical_body('{"a":{"properties":{}}}'), '"properties":{}'));
+$b64 = 'AAAA+/==/9j/4AAQ';
+$check('canonical: base64 and slashes round-trip', str_contains((string) promo_canonical_body('{"data":"' . str_replace('/', '\\/', $b64) . '"}'), '"data":"' . $b64 . '"'));
+$check('canonical: float zero preserved', str_contains((string) promo_canonical_body('{"t":1.0}'), '"t":1.0'));
+$check('canonical: non-object is null', promo_canonical_body('[1]') === null && promo_canonical_body('nope') === null);
+
 $e = promo_error('rate_limited');
 $check('error shape', $e['error']['type'] === 'rate_limited' && is_string($e['error']['message']) && $e['error']['message'] !== '');
 
