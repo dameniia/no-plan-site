@@ -144,8 +144,8 @@ const GROUPS = [
         a: (
           <p>
             Only one, and only for free Claude. Tap Start free Claude and your requests pass
-            through a relay at no-plan.app to Anthropic. It stores none of your content. It keeps
-            a daily count per hashed internet address to limit abuse, deleted every day. Own-key
+            through a relay at no-plan.app to Anthropic. The relay stores none of your content. It keeps
+            a daily count per hashed internet address to limit abuse, replaced each day. The web host may keep standard access logs. Own-key
             Claude and ChatGPT go straight from your iPhone to the provider.
           </p>
         ),

@@ -49,7 +49,7 @@ export function Privacy() {
             <li>Your app settings</li>
           </ul>
           <p className="np-body">
-            There is no sign-up and no account. The developer never receives or stores any of this
+            There is no sign-up and no account. The developer never receives or keeps any of this
             data. The one exception on the way to an AI provider is free Claude, described below,
             which only passes it through.
           </p>
@@ -86,9 +86,9 @@ export function Privacy() {
               things as above (profile answers, workout history, messages, equipment photos you
               scan; never Apple Health data). The relay passes each request to Anthropic and
               returns the answer. It does not store or log the content of requests or answers, and
-              it never sees your API key because there isn&apos;t one. For abuse limits it keeps
+              it never sees your API key because there isn&apos;t one. For abuse limits the relay stores
               only a UTC date, the day&apos;s spend, and a count of calls per salted hash of your
-              internet address (not the address itself). That record is deleted every day.
+              internet address (not the address itself). That record is replaced each day. noplan&apos;s web host (and its CDN) may keep standard access logs, including IP addresses, outside noplan&apos;s control.
               Anthropic handles the data under its own terms:{" "}
               <a href="https://www.anthropic.com/legal/privacy">Anthropic privacy policy</a>.
               Nothing is sent this way until you tap Start free Claude.
