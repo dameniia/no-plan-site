@@ -7,10 +7,13 @@
     "dev": "vite",
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr && node scripts/prerender.js",
     "lint": "eslint .",
+    "promo:config": "node scripts/promo-config.js",
     "test": "node --test \"src/**/*.test.js\" \"scripts/**/*.test.js\"",
     "preview": "vite preview",
     "roadmap:hash": "node scripts/roadmap-hash.js",
-    "check:php": "pnpm dlx @php-wasm/cli scripts/roadmap-php-check.php",
+    "check:php": "pnpm run check:php:promo && pnpm run check:php:roadmap",
+    "check:php:promo": "pnpm dlx @php-wasm/cli scripts/promo-php-check.php",
+    "check:php:roadmap": "pnpm dlx @php-wasm/cli scripts/roadmap-php-check.php",
     "roadmap:pull": "node scripts/roadmap-pull.js"
   },
   "dependencies": {

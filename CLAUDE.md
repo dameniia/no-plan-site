@@ -33,6 +33,16 @@ Copy that mirrors the app (feature list and tech stack in `NoPlan.jsx`) should b
 
 `/feedback` posts JSON to `public/api/feedback.php` (deployed to `/api/feedback.php`), which emails **admin@no-plan.app** with PHP `mail()`. Fields: category, message (5-4000 chars), optional email (used as Reply-To). Protections: same-origin check, hidden `website` honeypot, per-visitor (5/h) and global (60/h) rate limits keyed on a hashed IP in the system temp dir. Nothing else is stored. Client logic and error copy live in `src/lib/sendFeedback.js`; the PHP error codes map to those messages, so change both together. Vite's dev server doesn't run PHP (and PHP isn't installed on the dev Mac), so `vite.config.js` has a dev-only `feedbackDevMock` plugin that answers `/api/feedback.php` with the same validation and JSON but only logs the message to the terminal (nothing is emailed; it is not part of the production build). If you change validation rules in `feedback.php`, mirror them in the mock. The real PHP and the email are only exercised on production (a successful test sends a real email to admin@).
 
+## Claude promo relay
+
+`public/api/claude.php` relays the iOS app's Anthropic Messages requests with the owner's key, so the app can offer free Claude. It validates the body (model `claude-sonnet-5-5`, allowed keys only, custom tools only, effort low/medium, `max_tokens` <= 16000, header `X-Noplan-Client: ios/...`), forwards it with server-set `x-api-key` / `anthropic-version` / `anthropic-beta`, and returns Anthropic's status and body unchanged. Own errors are `{"error":{"type":code}}`: 400 `bad_request`, 405 `method_not_allowed`, 413 `bad_request`, 429 `promo_paused_today` / `rate_limited` / `promo_paused_month`, 503 `promo_paused`, 502 `upstream_unreachable`.
+
+- **Stores**: only `promo-data/usage.json` (today's UTC date, dollar spend, per-address call counts keyed on a salted hash, never the raw IP). No prompts, no responses. Resets when the date changes.
+- **Paths** (on the server, outside `public_html`): config `domains/no-plan.app/promo-config.php`, data `domains/no-plan.app/promo-data/`. Neither is in the repo or deployed by FTP.
+- **Kill switch**: set `'enabled' => false` in `promo-config.php`. Missing or malformed config, or an unopenable data file, also answers 503 `promo_paused` (fails closed). Upstream 401/403 maps to the same, and a "spend limit" error from Anthropic to `promo_paused_month`.
+- **Config**: `ANTHROPIC_PROMO_KEY=sk-ant-... pnpm promo:config` prints the file (fresh 64-hex salt, `enabled` false, daily budget 3.30 USD, 150 calls per address per day) to paste in by hand. Use a dedicated key with a monthly spend limit; never commit it.
+- **Checks**: `pnpm check:php` runs the pure helpers (`scripts/promo-php-check.php`); `node --test scripts/promo-config.test.js` tests the config script. The routing itself needs a real PHP server and is only exercised on production.
+
 ## Deployment (Hostinger FTP — read before touching)
 
 GitHub Actions (`.github/workflows/deploy.yml`) builds and uploads `dist/` on every push to `main`.

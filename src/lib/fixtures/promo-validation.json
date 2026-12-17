@@ -1,0 +1,321 @@
+[
+  {
+    "name": "minimal valid",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": null
+  },
+  {
+    "name": "full tool-loop body",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 16000,
+      "system": "You are a trainer.",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "tools": [
+        {
+          "name": "add_exercise",
+          "description": "Add one",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ],
+      "thinking": {
+        "type": "adaptive"
+      },
+      "output_config": {
+        "effort": "medium"
+      },
+      "fallbacks": "default"
+    },
+    "client": "ios/1.3",
+    "expected": null
+  },
+  {
+    "name": "wrong model",
+    "body": {
+      "model": "claude-opus-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "max_tokens over cap",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 16001,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "max_tokens as string",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": "16000",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "extra key stream",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "stream": true
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "extra key speed",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "speed": "fast"
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "effort high",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "output_config": {
+        "effort": "high"
+      }
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "missing messages",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "empty client header",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ]
+    },
+    "client": "",
+    "expected": "bad_request"
+  },
+  {
+    "name": "non-ios client",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ]
+    },
+    "client": "curl/8",
+    "expected": "bad_request"
+  },
+  {
+    "name": "fallbacks default string valid",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "fallbacks": "default"
+    },
+    "client": "ios/1.3",
+    "expected": null
+  },
+  {
+    "name": "fallbacks array of other model",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "fallbacks": [
+        {
+          "model": "claude-opus-5-5"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "fallbacks other string",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "fallbacks": "opus"
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "custom tool with explicit type valid",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "tools": [
+        {
+          "name": "add_exercise",
+          "description": "Add one",
+          "input_schema": {
+            "type": "object",
+            "properties": {}
+          },
+          "type": "custom"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": null
+  },
+  {
+    "name": "server tool web_search",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "tools": [
+        {
+          "type": "web_search_20260318",
+          "name": "web_search"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "tool without input_schema",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "tools": [
+        {
+          "name": "x"
+        }
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  },
+  {
+    "name": "tool not an object",
+    "body": {
+      "model": "claude-sonnet-5-5",
+      "max_tokens": 2000,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Add a day"
+        }
+      ],
+      "tools": [
+        "x"
+      ]
+    },
+    "client": "ios/1.3",
+    "expected": "bad_request"
+  }
+]
