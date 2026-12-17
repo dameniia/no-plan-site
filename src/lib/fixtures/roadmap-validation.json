@@ -1,0 +1,30 @@
+[
+  { "name": "valid list", "items": [
+      { "id": "a", "title": "Thing", "note": "", "status": "planned", "updated": "2026-01-01" },
+      { "id": "b", "title": "Shipped", "status": "released", "build": "1.2.3", "updated": "2026-01-02" }
+    ], "errors": [] },
+  { "name": "not an array", "items": { "a": 1 }, "errors": ["items must be an array"] },
+  { "name": "missing id", "items": [{ "title": "x" }], "errors": ["An item has no id"] },
+  { "name": "duplicate id", "items": [
+      { "id": "a", "title": "x", "status": "planned", "updated": "2026-01-01" },
+      { "id": "a", "title": "y", "status": "planned", "updated": "2026-01-01" }
+    ], "errors": ["a: duplicate id"] },
+  { "name": "unknown status", "items": [{ "id": "a", "title": "x", "status": "done", "updated": "2026-01-01" }],
+    "errors": ["a: unknown status \"done\""] },
+  { "name": "blank title", "items": [{ "id": "a", "title": "   ", "status": "planned", "updated": "2026-01-01" }],
+    "errors": ["a: title is empty"] },
+  { "name": "title too long", "items": [{ "id": "a", "title": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé", "status": "planned", "updated": "2026-01-01" }],
+    "errors": ["a: title is longer than 120 characters"] },
+  { "name": "title of exactly 120 multibyte chars", "items": [{ "id": "a", "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé", "status": "planned", "updated": "2026-01-01" }],
+    "errors": [] },
+  { "name": "note too long", "items": [{ "id": "a", "title": "x", "note": 5, "status": "planned", "updated": "2026-01-01" }],
+    "errors": ["a: note must be at most 500 characters"] },
+  { "name": "released without build", "items": [{ "id": "a", "title": "x", "status": "released", "updated": "2026-01-01" }],
+    "errors": ["a: released item has no build"] },
+  { "name": "build on planned item", "items": [{ "id": "a", "title": "x", "status": "planned", "build": "1.0", "updated": "2026-01-01" }],
+    "errors": ["a: only released items can have a build"] },
+  { "name": "bad build", "items": [{ "id": "a", "title": "x", "status": "released", "build": "v1", "updated": "2026-01-01" }],
+    "errors": ["a: build \"v1\" must look like 1.2 or 1.2.3"] },
+  { "name": "bad date", "items": [{ "id": "a", "title": "x", "status": "planned", "updated": "Jan 1" }],
+    "errors": ["a: updated \"Jan 1\" must be a YYYY-MM-DD date"] }
+]
