@@ -84,6 +84,16 @@ const GROUPS = [
         ),
       },
       {
+        q: "noplan doesn't start on my Apple Watch. What do I do?",
+        a: (
+          <p>
+            The watch app may not have been installed yet. On your iPhone, open the{" "}
+            <strong>Watch</strong> app, find noplan under <strong>Not installed apps</strong> and
+            tap <strong>Install</strong>.
+          </p>
+        ),
+      },
+      {
         q: "Does it sync with Apple Health?",
         a: (
           <p>
