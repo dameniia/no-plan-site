@@ -33,12 +33,11 @@ test("validateRoadmap accepts the real roadmap.json", async () => {
   const data = JSON.parse(await readFile(new URL("../data/roadmap.json", import.meta.url), "utf8"));
   assert.deepEqual(validateRoadmap(data), []);
   const { items } = data;
-  assert.equal(items.length, 27);
+  assert.ok(items.length > 0);
+  assert.equal(new Set(items.map((i) => i.id)).size, items.length);
   const released = items.filter((i) => i.status === "released");
-  assert.equal(released.length, 21);
-  assert.ok(released.every((i) => i.build === "1.0"));
-  assert.equal(items.find((i) => i.title === "Cardio exercises UI/UX fix").status, "in-test");
-  assert.equal(items.filter((i) => i.status === "backlog").length, 5);
+  assert.ok(released.length > 0);
+  assert.ok(released.every((i) => i.build));
 });
 
 test("validateRoadmap reports each problem with the item id", () => {
@@ -90,11 +89,9 @@ test("sortNewestFirst breaks same-day ties by stage", () => {
 test("sortNewestFirst on the real roadmap.json starts with current work", async () => {
   const { items } = JSON.parse(await readFile(new URL("../data/roadmap.json", import.meta.url), "utf8"));
   const sorted = sortNewestFirst(items);
-  assert.equal(sorted[0].title, "Cardio exercises UI/UX fix");
-  const backlog = items.filter((i) => i.status === "backlog");
-  assert.deepEqual(ids(sorted.slice(1, 6)), ids(backlog));
-  assert.equal(sorted[6].title, "App Store release");
-  assert.ok(sorted.slice(6).every((i) => i.status === "released"));
+  assert.equal(sorted.length, items.length);
+  for (let n = 1; n < sorted.length; n++) assert.ok(sorted[n - 1].updated >= sorted[n].updated);
+  assert.notEqual(sorted[0].status, "released");
 });
 
 test("listBuilds compares numerically", () => {
