@@ -48,6 +48,12 @@ export function validateRoadmap(data) {
     if (typeof item.updated !== "string" || !DATE_RE.test(item.updated)) {
       errors.push(`${id}: updated "${item.updated}" must be a YYYY-MM-DD date`);
     }
+    if (item.shipped != null) {
+      if (item.status !== "released") errors.push(`${id}: only released items can have a ship date`);
+      if (typeof item.shipped !== "string" || !DATE_RE.test(item.shipped)) {
+        errors.push(`${id}: shipped "${item.shipped}" must be a YYYY-MM-DD date`);
+      }
+    }
   }
   return errors;
 }
@@ -103,6 +109,17 @@ export function listBuilds(items) {
   return builds.sort((a, b) => compareVersions(b, a));
 }
 
+// The newest build and the day Ship build was pressed for it (`shipped`).
+// Builds shipped before that field existed fall back to the earliest `updated`
+// among their items, which Ship build also set to the release day.
+export function lastRelease(items) {
+  const [build] = listBuilds(items);
+  if (!build) return null;
+  const inBuild = items.filter((i) => i.build === build);
+  const shipped = inBuild.find((i) => i.shipped)?.shipped;
+  return { build, date: shipped ?? inBuild.map((i) => i.updated).sort()[0] };
+}
+
 export function summarize(items) {
   const current = items.filter((i) => IN_PROGRESS.includes(i.status));
   return {
@@ -148,7 +165,10 @@ export function updateItem(items, id, patch, today) {
   if (error) return { items, error };
   const changed = status !== current.status;
   const next = { ...current, title, note, status, updated: changed ? today : current.updated };
-  if (status !== "released") delete next.build;
+  if (status !== "released") {
+    delete next.build;
+    delete next.shipped;
+  }
   return { items: items.map((i) => (i.id === id ? next : i)) };
 }
 
@@ -164,7 +184,10 @@ export function moveItem(items, id, status, beforeId, today) {
 
   const changed = item.status !== status;
   const moved = { ...item, status, updated: changed ? today : item.updated };
-  if (changed) delete moved.build;
+  if (changed) {
+    delete moved.build;
+    delete moved.shipped;
+  }
 
   const rest = items.filter((i) => i.id !== id);
   let index;
@@ -183,6 +206,6 @@ export function shipBuild(items, version, today) {
   if (items.some((i) => i.build === v)) return { items, error: `Build ${v} already exists.` };
   if (!items.some((i) => i.status === "ready")) return { items, error: "Nothing is Ready for the next build." };
   return {
-    items: items.map((i) => (i.status === "ready" ? { ...i, status: "released", build: v, updated: today } : i)),
+    items: items.map((i) => (i.status === "ready" ? { ...i, status: "released", build: v, shipped: today, updated: today } : i)),
   };
 }

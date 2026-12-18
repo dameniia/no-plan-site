@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
+import { Link } from "react-router-dom";
 import { SiteNav } from "../components/SiteNav";
 import { SiteFooter } from "../components/SiteFooter";
 import { RoadmapItemForm } from "../components/RoadmapItemForm";
 import { EditorAccess } from "../components/EditorAccess";
 import { useRoadmap } from "../lib/useRoadmap";
-import { STATUSES, statusLabel, filterItems, sortNewestFirst, listBuilds, pickBuild } from "../lib/roadmap";
+import { STATUSES, BOARD_STATUSES, statusLabel, filterItems, sortNewestFirst, listBuilds, lastRelease, pickBuild } from "../lib/roadmap";
 import "../css/noplan.css";
 import "../css/roadmap.css";
 
@@ -40,6 +41,55 @@ ItemBody.propTypes = {
     status: PropTypes.string.isRequired,
     build: PropTypes.string,
   }).isRequired,
+};
+
+// "2026-11-26" -> "26 Nov 2026", formatted by hand so server and browser match.
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function formatDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+
+function NextBuildLink({ items }) {
+  const last = lastRelease(items);
+  const counts = BOARD_STATUSES.map((id) => ({
+    id,
+    label: statusLabel(id),
+    count: items.filter((i) => i.status === id).length,
+  }));
+  return (
+    <Link to="/next" className="np-rm-next">
+      <span className="np-rm-next-head">
+        <span>
+          <span className="np-rm-next-title">Coming in the next build</span>
+          {last && (
+            <span className="np-rm-next-prev">
+              Last release: {last.build}, {formatDate(last.date)}
+            </span>
+          )}
+        </span>
+        <span className="np-rm-next-cta">See the board →</span>
+      </span>
+      <span className="np-rm-next-stages">
+        {counts.map((s) => (
+          <span key={s.id} className="np-rm-next-stage">
+            <span className="np-rm-next-count">{s.count}</span>
+            <span className="np-rm-next-label">{s.label}</span>
+          </span>
+        ))}
+      </span>
+    </Link>
+  );
+}
+
+NextBuildLink.propTypes = {
+  items: PropTypes.arrayOf(
+    PropTypes.shape({
+      status: PropTypes.string.isRequired,
+      build: PropTypes.string,
+      updated: PropTypes.string,
+    }),
+  ).isRequired,
 };
 
 export function Roadmap() {
@@ -118,6 +168,8 @@ export function Roadmap() {
             <p className="np-body">Everything planned, in progress and released.</p>
             <EditorAccess editable={editable} loggedOut={loggedOut} onLogin={login} onLogout={logout} />
           </header>
+
+          <NextBuildLink items={items} />
 
           <div className="np-rm-controls">
             <label className="np-rm-search">

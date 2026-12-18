@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   STATUSES, BOARD_STATUSES, IN_PROGRESS, statusLabel, validateRoadmap, filterItems,
-  sortNewestFirst, listBuilds, summarize, addItem, updateItem, removeItem, moveItem, shipBuild,
+  sortNewestFirst, listBuilds, lastRelease, summarize, addItem, updateItem, removeItem, moveItem, shipBuild,
 } from "./roadmap.js";
 
 const it_ = (id, title, status, updated, build) => ({
@@ -196,4 +196,18 @@ test("shipBuild", () => {
   assert.equal(shipped.build, "1.3");
   assert.equal(shipped.updated, "2026-02-01");
   assert.deepEqual(r.items.filter((i) => i.id !== "r-0006"), f.filter((i) => i.id !== "r-0006"));
+});
+
+test("lastRelease picks the newest build and its earliest date", () => {
+  const items = [...fixture(), it_("r-0010", "Edited later", "released", "2025-12-09", "1.10")];
+  assert.deepEqual(lastRelease(items), { build: "1.10", date: "2025-12-02" });
+  assert.equal(lastRelease(fixture().filter((i) => i.status !== "released")), null);
+});
+
+test("lastRelease uses the day Ship build was pressed", () => {
+  const { items } = shipBuild(fixture(), "2.0", "2026-02-01");
+  assert.ok(items.filter((i) => i.build === "2.0").every((i) => i.shipped === "2026-02-01"));
+  // Editing a shipped item later moves `updated` but not the release day.
+  const edited = items.map((i) => (i.build === "2.0" ? { ...i, updated: "2026-03-01" } : i));
+  assert.deepEqual(lastRelease(edited), { build: "2.0", date: "2026-02-01" });
 });
