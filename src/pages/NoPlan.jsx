@@ -94,8 +94,8 @@ const BADGE = { done: "Completed", active: "In progress", upcoming: "Planned" };
 
 // Hero screen recording (Cloudinary). Until `src` is set, the hero shows the static mockup.
 const HERO_VIDEO = {
-  src: "https://res.cloudinary.com/dvhlgdwdh/video/upload/f_auto,q_auto/v1795557102/hero_video_3_wlv4um.mp4",
-  poster: "https://res.cloudinary.com/dvhlgdwdh/video/upload/so_1,w_800/v1795557102/hero_video_3_wlv4um.jpg",
+  src: "https://res.cloudinary.com/dvhlgdwdh/video/upload/f_auto,q_auto/v1797706251/hero_video_v3.mp4",
+  poster: "https://res.cloudinary.com/dvhlgdwdh/video/upload/so_1,w_800/v1797706251/hero_video_v3.jpg",
 };
 
 // AI section screenshots (Cloudinary). Empty `src` falls back to a placeholder mockup.
