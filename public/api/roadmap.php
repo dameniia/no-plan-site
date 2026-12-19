@@ -150,6 +150,15 @@ function validate_roadmap(mixed $items): array
         if (!is_string($updated) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $updated)) {
             $errors[] = "$id: updated \"" . (is_scalar($updated) ? $updated : '') . '" must be a YYYY-MM-DD date';
         }
+        $shipped = $item['shipped'] ?? null;
+        if ($shipped !== null) {
+            if ($status !== 'released') {
+                $errors[] = "$id: only released items can have a ship date";
+            }
+            if (!is_string($shipped) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $shipped)) {
+                $errors[] = "$id: shipped \"" . (is_scalar($shipped) ? $shipped : '') . '" must be a YYYY-MM-DD date';
+            }
+        }
     }
     return $errors;
 }

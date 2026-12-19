@@ -26,5 +26,11 @@
   { "name": "bad build", "items": [{ "id": "a", "title": "x", "status": "released", "build": "v1", "updated": "2026-01-01" }],
     "errors": ["a: build \"v1\" must look like 1.2 or 1.2.3"] },
   { "name": "bad date", "items": [{ "id": "a", "title": "x", "status": "planned", "updated": "Jan 1" }],
-    "errors": ["a: updated \"Jan 1\" must be a YYYY-MM-DD date"] }
+    "errors": ["a: updated \"Jan 1\" must be a YYYY-MM-DD date"] },
+  { "name": "ship date on released item", "items": [{ "id": "a", "title": "x", "status": "released", "build": "1.1", "shipped": "2026-12-01", "updated": "2026-12-03" }],
+    "errors": [] },
+  { "name": "ship date on planned item", "items": [{ "id": "a", "title": "x", "status": "planned", "shipped": "2026-12-01", "updated": "2026-01-01" }],
+    "errors": ["a: only released items can have a ship date"] },
+  { "name": "bad ship date", "items": [{ "id": "a", "title": "x", "status": "released", "build": "1.1", "shipped": "Dec 1", "updated": "2026-01-01" }],
+    "errors": ["a: shipped \"Dec 1\" must be a YYYY-MM-DD date"] }
 ]

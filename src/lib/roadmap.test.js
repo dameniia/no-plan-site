@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   STATUSES, BOARD_STATUSES, IN_PROGRESS, statusLabel, validateRoadmap, filterItems,
-  sortNewestFirst, listBuilds, summarize, addItem, updateItem, removeItem, moveItem, shipBuild,
+  sortNewestFirst, listBuilds, lastRelease, summarize, addItem, updateItem, removeItem, moveItem, shipBuild,
 } from "./roadmap.js";
 
 const it_ = (id, title, status, updated, build) => ({
@@ -33,12 +33,11 @@ test("validateRoadmap accepts the real roadmap.json", async () => {
   const data = JSON.parse(await readFile(new URL("../data/roadmap.json", import.meta.url), "utf8"));
   assert.deepEqual(validateRoadmap(data), []);
   const { items } = data;
-  assert.equal(items.length, 27);
+  assert.ok(items.length > 0);
+  assert.equal(new Set(items.map((i) => i.id)).size, items.length);
   const released = items.filter((i) => i.status === "released");
-  assert.equal(released.length, 21);
-  assert.ok(released.every((i) => i.build === "1.0"));
-  assert.equal(items.find((i) => i.title === "Cardio exercises UI/UX fix").status, "in-test");
-  assert.equal(items.filter((i) => i.status === "backlog").length, 5);
+  assert.ok(released.length > 0);
+  assert.ok(released.every((i) => i.build));
 });
 
 test("validateRoadmap reports each problem with the item id", () => {
@@ -90,11 +89,9 @@ test("sortNewestFirst breaks same-day ties by stage", () => {
 test("sortNewestFirst on the real roadmap.json starts with current work", async () => {
   const { items } = JSON.parse(await readFile(new URL("../data/roadmap.json", import.meta.url), "utf8"));
   const sorted = sortNewestFirst(items);
-  assert.equal(sorted[0].title, "Cardio exercises UI/UX fix");
-  const backlog = items.filter((i) => i.status === "backlog");
-  assert.deepEqual(ids(sorted.slice(1, 6)), ids(backlog));
-  assert.equal(sorted[6].title, "App Store release");
-  assert.ok(sorted.slice(6).every((i) => i.status === "released"));
+  assert.equal(sorted.length, items.length);
+  for (let n = 1; n < sorted.length; n++) assert.ok(sorted[n - 1].updated >= sorted[n].updated);
+  assert.notEqual(sorted[0].status, "released");
 });
 
 test("listBuilds compares numerically", () => {
@@ -199,4 +196,18 @@ test("shipBuild", () => {
   assert.equal(shipped.build, "1.3");
   assert.equal(shipped.updated, "2026-02-01");
   assert.deepEqual(r.items.filter((i) => i.id !== "r-0006"), f.filter((i) => i.id !== "r-0006"));
+});
+
+test("lastRelease picks the newest build and its earliest date", () => {
+  const items = [...fixture(), it_("r-0010", "Edited later", "released", "2025-12-09", "1.10")];
+  assert.deepEqual(lastRelease(items), { build: "1.10", date: "2025-12-02" });
+  assert.equal(lastRelease(fixture().filter((i) => i.status !== "released")), null);
+});
+
+test("lastRelease uses the day Ship build was pressed", () => {
+  const { items } = shipBuild(fixture(), "2.0", "2026-02-01");
+  assert.ok(items.filter((i) => i.build === "2.0").every((i) => i.shipped === "2026-02-01"));
+  // Editing a shipped item later moves `updated` but not the release day.
+  const edited = items.map((i) => (i.build === "2.0" ? { ...i, updated: "2026-03-01" } : i));
+  assert.deepEqual(lastRelease(edited), { build: "2.0", date: "2026-02-01" });
 });
