@@ -7,7 +7,7 @@ import { ParallaxBand } from "../components/ParallaxBand";
 import { INFLUENCERS } from "../data/influencers";
 import { summarize, statusLabel } from "../lib/roadmap";
 import { useRoadmap } from "../lib/useRoadmap";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import "../css/noplan.css";
 
@@ -64,8 +64,8 @@ const TECH = [
 
 // Hero screen recording (Cloudinary). Until `src` is set, the hero shows the static mockup.
 const HERO_VIDEO = {
-  src: "https://res.cloudinary.com/dvhlgdwdh/video/upload/f_auto,q_auto/v1797706251/hero_video_v3.mp4",
-  poster: "https://res.cloudinary.com/dvhlgdwdh/video/upload/so_1,w_800/v1797706251/hero_video_v3.jpg",
+  src: "https://res.cloudinary.com/dvhlgdwdh/video/upload/f_auto,q_auto/v1797729367/hero_video_16x9_v4.mp4",
+  poster: "https://res.cloudinary.com/dvhlgdwdh/video/upload/so_1,w_1280/v1797729367/hero_video_16x9_v4.jpg",
 };
 
 // AI section screenshots (Cloudinary). Empty `src` falls back to a placeholder mockup.
@@ -96,6 +96,17 @@ export function NoPlan() {
   const { items: roadmapItems } = useRoadmap();
   const summary = useMemo(() => summarize(roadmapItems), [roadmapItems]);
   const heroVideoRef = useRef(null);
+  const [soundOn, setSoundOn] = useState(false);
+
+  // The hero video has a music track. It starts muted (required for autoplay); a tap or
+  // click on the video, or the speaker button, toggles sound.
+  const toggleHeroSound = () => {
+    const video = heroVideoRef.current;
+    if (!video) return;
+    video.muted = !video.muted;
+    setSoundOn(!video.muted);
+    if (video.paused) video.play().catch(() => {});
+  };
 
   // React doesn't reliably set the `muted` attribute, which blocks autoplay in some
   // browsers. Force it, then play only while the video is on screen.
@@ -173,7 +184,7 @@ export function NoPlan() {
           </div>
           <div className="np-split-media">
             {HERO_VIDEO.src ? (
-              <Phone media>
+              <div className="np-hero-frame">
                 <video
                   ref={heroVideoRef}
                   className="np-screen-video"
@@ -184,9 +195,26 @@ export function NoPlan() {
                   loop
                   playsInline
                   preload="metadata"
+                  onClick={toggleHeroSound}
                   aria-label="noplan app walkthrough: logging a workout, building a plan, and AI suggestions"
                 />
-              </Phone>
+                <button
+                  type="button"
+                  className="np-sound-btn"
+                  onClick={toggleHeroSound}
+                  aria-pressed={soundOn}
+                  aria-label={soundOn ? "Mute video" : "Unmute video"}
+                >
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" />
+                    {soundOn ? (
+                      <path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+                    ) : (
+                      <path d="m16 9 5 6m0-6-5 6" />
+                    )}
+                  </svg>
+                </button>
+              </div>
             ) : (
               <Phone>
                 <p className="np-screen-title">This week</p>
