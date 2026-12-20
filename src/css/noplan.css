@@ -903,6 +903,7 @@
   }
 
   .np-split .np-body { margin-inline: auto; }
+  .np-split .np-points { text-align: left; }
   .np-split--flip .np-split-media { order: 0; }
 }
 
@@ -915,6 +916,7 @@
   .np-phone-pair .np-phone--sm .np-screen { border-radius: 23px; }
   .np-section { padding: 64px 22px; }
   .np-hero { padding-top: 44px; }
+  .np-hero-secondary { display: none; }
   .np-stats { grid-template-columns: 1fr; gap: 36px; }
   .np-card { flex: 0 0 82vw; }
   .np-reel-card { flex: 0 0 70vw; }

@@ -179,8 +179,8 @@ export function NoPlan() {
           </p>
           <div className="np-cta-row">
             <a href={APP_STORE_URL} className="np-pill np-pill--solid np-pill--lg">Download on the App Store</a>
-            <a href="#highlights" className="np-pill np-pill--ghost np-pill--lg">Get the highlights</a>
-            <a href="#privacy" className="np-pill np-pill--ghost np-pill--lg">How your data is handled</a>
+            <a href="#highlights" className="np-pill np-pill--ghost np-pill--lg np-hero-secondary">Get the highlights</a>
+            <a href="#privacy" className="np-pill np-pill--ghost np-pill--lg np-hero-secondary">How your data is handled</a>
           </div>
           <div className="np-split-media">
             {HERO_VIDEO.src ? (
