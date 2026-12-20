@@ -380,6 +380,33 @@
 
 .np-screen--media { padding: 0; background: #000; }
 
+.np-hero-frame {
+  position: relative;
+  width: 100%;
+  max-width: 880px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 2px solid var(--np-ink);
+  border-radius: var(--np-r);
+  background: #000;
+}
+.np-screen-video { cursor: pointer; }
+.np-sound-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #fff;
+  border-radius: var(--np-r-sm);
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  cursor: pointer;
+}
+.np-sound-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .np-screen-video {
   position: absolute;
   inset: 0;
